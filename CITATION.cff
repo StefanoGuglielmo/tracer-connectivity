@@ -1,0 +1,44 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below, together with the Allen Mouse Brain Connectivity Atlas (Oh et al., 2014)."
+type: software
+title: "Tracer Connectivity: injection QC, projection strength and rank between brain regions from the Allen Mouse Brain Connectivity Atlas"
+authors:
+  - family-names: Guglielmo
+    given-names: Stefano
+    orcid: "https://orcid.org/0009-0005-8892-966X"
+version: 2.3.0
+date-released: 2026-12-10
+license: MIT
+repository-code: "https://github.com/StefanoGuglielmo/tracer-connectivity"
+url: "https://github.com/StefanoGuglielmo/tracer-connectivity"
+keywords:
+  - neuroanatomy
+  - connectivity
+  - anterograde tracing
+  - Allen Mouse Brain Connectivity Atlas
+  - mouse
+references:
+  - type: article
+    title: "A mesoscale connectome of the mouse brain"
+    authors:
+      - family-names: Oh
+        given-names: Seung Wook
+      - name: "et al."
+    journal: Nature
+    volume: 508
+    start: 207
+    end: 214
+    year: 2014
+    doi: "10.1038/nature13186"
+  - type: article
+    title: "The Allen Mouse Brain Common Coordinate Framework: a 3D reference atlas"
+    authors:
+      - family-names: Wang
+        given-names: Quanxin
+      - name: "et al."
+    journal: Cell
+    volume: 181
+    start: 936
+    end: 953
+    year: 2020
+    doi: "10.1016/j.cell.2020.04.007"

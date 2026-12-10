@@ -211,6 +211,29 @@ with the real data, set `TC_REFERENCE_DIR` to a folder of reference runs before 
 pytest; each run is repeated from its `run_parameters.json` and every table is compared.
 `python tools/compare_runs.py RUN_A RUN_B` compares two runs directly.
 
+## Citing
+
+If you use Tracer Connectivity in a publication, please cite the software with the
+version you used (shown in each run's `run_parameters.json` and `run_manifest.json`):
+
+> Guglielmo S. (2026). *Tracer Connectivity* (version 2.3.0) [Computer software].
+> https://github.com/StefanoGuglielmo/tracer-connectivity
+
+```bibtex
+@software{guglielmo_tracer_connectivity,
+  author  = {Guglielmo, Stefano},
+  title   = {Tracer Connectivity: injection QC, projection strength and rank between
+             brain regions from the Allen Mouse Brain Connectivity Atlas},
+  version = {2.3.0},
+  year    = {2026},
+  url     = {https://github.com/StefanoGuglielmo/tracer-connectivity}
+}
+```
+
+GitHub's *Cite this repository* button (from `CITATION.cff`) gives the same reference in
+APA and BibTeX format. Please also cite the Allen data the results are based on (next
+section).
+
 ## Data and citation
 
 The repository contains no Allen data; they are downloaded through AllenSDK when the
@@ -222,8 +245,9 @@ dataset as described in the Allen Institute
 [citation policy](https://alleninstitute.org/citation-policy/), and:
 
 - Oh SW et al. (2014). A mesoscale connectome of the mouse brain. *Nature* 508, 207–214.
+  https://doi.org/10.1038/nature13186
 - Wang Q et al. (2020). The Allen Mouse Brain Common Coordinate Framework: a 3D reference
-  atlas. *Cell* 181, 936–953.
+  atlas. *Cell* 181, 936–953. https://doi.org/10.1016/j.cell.2020.04.007
 
 ## License
 
