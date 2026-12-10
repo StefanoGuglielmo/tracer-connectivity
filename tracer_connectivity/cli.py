@@ -168,8 +168,12 @@ def analyse_main(argv=None):
             print(f"Excluded: {pipeline.describe_excluded(plan['excluded'])} experiments "
                   "(see --include-target-defined, --include-sypegfp)")
         if plan["n_to_download"]:
-            print(f"{plan['n_to_download']} must be downloaded "
-                  f"(about {plan['minutes_to_download']:.0f} min; only the first time).")
+            minutes = plan["minutes_to_download"]
+            print(f"First run with these regions: {plan['n_to_download']} experiments are "
+                  "downloaded from the Allen Institute ("
+                  + ("less than a minute" if minutes < 1 else f"about {minutes:.0f} min")
+                  + ", internet needed). They are kept in the cache, so later runs start "
+                  "in seconds.")
         log = pipeline.RunLog(print)
         loaded = pipeline.load(session, spec.sources, spec.targets, log=log, cfg=cfg)
         preview = pipeline.threshold_preview(loaded, cfg, thresholds)

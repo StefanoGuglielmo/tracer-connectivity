@@ -57,11 +57,17 @@ from anterograde tracer experiments (Allen Mouse Brain Connectivity Atlas).</p>
 <li><b>Regions</b>: pick source (injected) and target regions in the tree; the number
 next to each region is how many experiments have their primary injection there.
 Combine regions with <i>Group…</i> (values are summed).</li>
-<li><b>Analysis</b>: set the injection QC threshold and press <i>Run analysis</i>.
-Data not yet cached are downloaded once.</li>
+<li><b>Analysis</b>: set the injection QC threshold and press <i>Run analysis</i>.</li>
 <li><b>Results</b>: Summary, Figures, Tables and Log tabs. Everything is saved in the
 run folder; <i>File → Open run</i> reopens it later.</li>
 </ol>
+<h3>First run with new regions</h3>
+<p>The experiments of regions used for the first time are downloaded from the Allen
+Institute (about 4 s per experiment, so several minutes for a large region; internet
+needed). The line under the region lists shows how many still have to be downloaded,
+and the program asks before starting. Downloaded data are kept in the local cache
+(<i>allen_cache</i>), so later runs with the same regions start in seconds. The first
+run with coronal figures also downloads the atlas annotation once.</p>
 <h3>Methods</h3>
 <ul>
 <li>Experiments: wild type and Cre driver lines whose primary injection lies in a source

@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout,
@@ -103,6 +104,8 @@ class MainWindow(QMainWindow):
         r.addWidget(self.targets)
         self.region_status = QLabel("")
         self.region_status.setWordWrap(True)
+        self.region_status.setTextFormat(Qt.RichText)
+        self._region_error = ""
         r.addWidget(self.region_status)
         layout.addWidget(regions_box)
 
@@ -273,7 +276,12 @@ class MainWindow(QMainWindow):
         self.summary_view.setHtml(
             "<h3>No results yet</h3><p>1. Choose source (and target) regions on the left.<br>"
             "2. Press <b>Run analysis</b>.<br>Or open an earlier run with "
-            "<b>File → Open run</b>.</p>")
+            "<b>File → Open run</b>.</p>"
+            "<p><b>First run with new regions:</b> the experiments of those regions are "
+            "downloaded from the Allen Institute (about 4 s per experiment, so several "
+            "minutes for a large region; internet needed). They are kept in the local "
+            "cache, so later runs with the same regions start in seconds. The line under "
+            "the region lists shows how many experiments still have to be downloaded.</p>")
         self.tabs.addTab(self.summary_view, "Summary")
 
         figure_tab = QWidget()
@@ -409,6 +417,7 @@ class MainWindow(QMainWindow):
             excluded = Config(include_target_defined=self.target_defined.isChecked(),
                               include_sypegfp=self.sypegfp.isChecked()).excluded_types()
             self.browser.populate(self.session.region_catalogue(excluded))
+            self._validate_regions()
 
     def _add_region(self, spec, to_targets):
         if to_targets:
@@ -444,12 +453,36 @@ class MainWindow(QMainWindow):
             self._region_message(str(error), False)
             return False
         self._region_message(f"{len(src)} sources × {len(tgt)} targets = "
-                             f"{len(src) * len(tgt)} connections", True)
+                             f"{len(src) * len(tgt)} connections", True, self._download_note(src))
         return True
 
-    def _region_message(self, text, ok):
-        self.region_status.setStyleSheet(f"color: {'#2b7a2b' if ok else '#b00020'};")
-        self.region_status.setText(("✓ " if ok else "✗ ") + text)
+    def _download_note(self, sources):
+        """How many experiments of these sources still have to be downloaded."""
+        excluded = Config(include_target_defined=self.target_defined.isChecked(),
+                          include_sypegfp=self.sypegfp.isChecked()).excluded_types()
+        session = self.session
+        ids = pipeline.select_experiments(session.catalogue, session.ontology, sources,
+                                          excluded)["experiment_id"]
+        missing = len(session.atlas.missing_from_cache(ids))
+        if not missing:
+            return f"{len(ids)} experiments, all already downloaded.", False
+        return (f"{len(ids)} experiments, {missing} not yet downloaded: the first run "
+                f"downloads them from the Allen Institute ({self._duration(missing)}, internet "
+                "needed). Later runs use the local copy."), True
+
+    def _duration(self, n_experiments):
+        minutes = n_experiments * self.session.atlas.seconds_per_download / 60
+        return "less than a minute" if minutes < 1 else f"about {minutes:.0f} min"
+
+    def _region_message(self, text, ok, note=None):
+        self._region_error = "" if ok else text
+        colour = "#2b7a2b" if ok else "#b00020"
+        html = f'<span style="color:{colour}">{"✓" if ok else "✗"} {text}</span>'
+        if note:
+            note_text, download = note
+            html += (f'<br><span style="color:{"#b35900" if download else "#666666"}">'
+                     f'{note_text}</span>')
+        self.region_status.setText(html)
 
     def _advanced_toggled(self, on):
         for w in self.advanced.findChildren(QWidget):
@@ -513,7 +546,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Run", "Add at least one source region.")
             return
         if not self._validate_regions():
-            QMessageBox.warning(self, "Regions", self.region_status.text().lstrip("✗ "))
+            QMessageBox.warning(self, "Regions", self._region_error)
             return
         sources, targets = self._region_specs()
         spec = self._spec_from_form()
@@ -540,13 +573,16 @@ class MainWindow(QMainWindow):
             self.log("The atlas annotation will be downloaded once for the coronal figures.")
         if plan["n_to_download"]:
             answer = QMessageBox.question(
-                self, "Download needed",
+                self, "First-time download",
                 f"{plan['n_experiments']} experiments have their primary injection in the "
                 f"source regions ({per_region}).\n\n"
-                f"{plan['n_to_download']} of them are not yet in the local cache and must be "
-                f"downloaded: about {plan['minutes_to_download']:.0f} min. This happens only "
-                "once; later runs reuse them.\n\nYou can cancel at any time; downloaded "
-                "experiments are kept.\n\nContinue?")
+                f"{plan['n_to_download']} of them have not been downloaded yet. They will be "
+                "downloaded now from the Allen Institute: "
+                f"{self._duration(plan['n_to_download'])} (internet needed).\n\n"
+                "This happens only the first time: the data are kept in the local cache "
+                "and later runs with these regions start in "
+                "seconds. You can cancel at any time; experiments already downloaded are "
+                "kept.\n\nContinue?")
             if answer != QMessageBox.Yes:
                 return
         self.log(f"\n=== Run '{name}' (QC threshold {cfg.qc_threshold})")

@@ -31,8 +31,18 @@ python -m pytest            # optional check, about 30 s, no internet needed
 `environment-lock-win64.yml` is the exact Windows environment the results were validated
 with.
 
-Allen data are downloaded on first use (about 4 s per experiment) into `allen_cache/` and
-reused afterwards. Results go to `output/`. Both folders are created in the repository
+> [!IMPORTANT]
+> **The first run with new regions takes longer.** The repository contains no Allen
+> data: the first time you analyse a region, its experiments are downloaded from the
+> Allen Institute (about 4 s per experiment, internet needed). A large set of regions
+> can take several minutes; the five regions of the example below (185 experiments)
+> take about 10 minutes. The data are kept in `allen_cache/`, so every later run with
+> those regions starts in seconds, without internet. The desktop application shows how
+> many experiments still have to be downloaded before you start, and asks before
+> downloading; a run can be cancelled at any time without losing what was downloaded.
+> The first run with coronal figures also downloads the atlas annotation once.
+
+Results go to `output/`. `allen_cache/` and `output/` are created in the repository
 folder; set `TRACER_CONNECTIVITY_HOME` to keep them elsewhere.
 
 ## Desktop application
@@ -48,7 +58,9 @@ python run_gui.py            # or double-click start_gui.bat on Windows
    invalid choices.
 2. **Analysis.** Set the injection QC threshold, choose whether to include target-defined
    and SypEGFP experiments (see Methods) and whether to add the ipsilateral/contralateral
-   analysis, and press **Run analysis**. If no
+   analysis, and press **Run analysis**. The line under the region lists tells you how
+   many experiments still have to be downloaded and roughly how long it will take (first
+   run only, see above). If no
    experiment of a source region reaches the threshold, the program shows that region's
    injection fractions and lets you set a threshold for that region only. *Advanced*
    holds the low-n flag, the maximum injection allowed in a target and the output folder.
@@ -69,7 +81,8 @@ python run_analysis.py --sources ENTl ENTm DG CA3 CA1 --ipsi-contra --figures --
 python make_figures.py --name hippocampal_circuit --per-region
 ```
 
-Default settings: QC threshold 0.95, wild type and Cre-line experiments. Accepted
+The first time, this downloads 185 experiments (about 10 minutes); afterwards it runs
+in seconds. Default settings: QC threshold 0.95, wild type and Cre-line experiments. Accepted
 experiments: ENTl 11 of 42, ENTm 11 of 38, DG 14 of 43, CA3 10 of 29, CA1 8 of 33.
 
 | Median strength matrix (Fig4) | Ipsilateral and contralateral matrices (Fig12) |
