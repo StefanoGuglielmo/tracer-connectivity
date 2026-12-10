@@ -136,7 +136,7 @@ def figure_ipsi_contra(tables, scale="log", only=None):
     bottom.axhline(0, color=TEXT2, lw=0.8, ls="--", zorder=1)
     bottom.set_ylim(-1.08, 1.08)
     bottom.set_yticks([-1, -0.5, 0, 0.5, 1])
-    bottom.set_ylabel("Laterality index\n(contra − ipsi) / (contra + ipsi)")
+    bottom.set_ylabel("Laterality index\n(contra - ipsi) / (contra + ipsi)")
     bottom.text(1.01, 0.97, "contralateral", transform=bottom.transAxes, va="top",
                 fontsize=10.5, color=TEXT2)
     bottom.text(1.01, 0.03, "ipsilateral", transform=bottom.transAxes, va="bottom",

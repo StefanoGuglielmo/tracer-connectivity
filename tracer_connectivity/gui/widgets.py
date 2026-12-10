@@ -90,7 +90,7 @@ class ZoomBar(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         for text, action, tip in (("Fit", view.fit, "Fit the whole figure in the window"),
                                   ("100%", view.actual_size, "Full resolution"),
-                                  ("−", lambda: view.zoom_by(1 / 1.25), "Zoom out"),
+                                  ("-", lambda: view.zoom_by(1 / 1.25), "Zoom out"),
                                   ("+", lambda: view.zoom_by(1.25), "Zoom in")):
             button = QPushButton(text)
             button.setToolTip(tip)
@@ -113,7 +113,7 @@ class FigureWindow(QWidget):
 
     def __init__(self, title, path):
         super().__init__(None, Qt.Window)
-        self.setWindowTitle(f"{title}  —  {path.name}")
+        self.setWindowTitle(f"{title} - {path.name}")
         layout = QVBoxLayout(self)
         self.view = ImageView()
         folder = QPushButton("Open folder")
@@ -215,12 +215,12 @@ class RegionBrowser(QWidget):
         self.tree.clear()
         items = {}
         for row in catalogue.sort_values(["depth", "acronym"]).itertuples():
-            item = QTreeWidgetItem([f"{row.acronym}  —  {row.name}",
+            item = QTreeWidgetItem([f"{row.acronym} - {row.name}",
                                     str(row.n_experiments) if row.n_experiments else ""])
             item.setData(0, Qt.UserRole, row.acronym)
             item.setToolTip(0, f"{row.acronym}: {row.name} (id {row.structure_id})"
-                            + (" — analysis level" if row.is_partition
-                               else " — contains several analysis-level regions"))
+                            + (" - analysis level" if row.is_partition
+                               else " - contains several analysis-level regions"))
             item.setTextAlignment(1, Qt.AlignRight | Qt.AlignVCenter)
             if not row.n_experiments:
                 item.setForeground(1, QBrush(QColor("#999999")))

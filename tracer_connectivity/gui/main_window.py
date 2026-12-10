@@ -37,7 +37,7 @@ TABLE_NAMES = {
 class MainWindow(QMainWindow):
     def __init__(self, cfg: Config = None):
         super().__init__()
-        self.setWindowTitle(f"{APP_NAME} — anatomical connectivity from tracer experiments")
+        self.setWindowTitle(f"{APP_NAME} - anatomical connectivity from tracer experiments")
         self.cfg = cfg or Config()
         self.session = None
         self.run_dir = None
@@ -629,7 +629,7 @@ class MainWindow(QMainWindow):
         self.run_dir = Path(run_dir)
         self.tables = figures.load_run(self.run_dir)
         self.status.setText(f"Results in {self.run_dir}")
-        self.setWindowTitle(f"{APP_NAME} — {self.run_dir.name}")
+        self.setWindowTitle(f"{APP_NAME} - {self.run_dir.name}")
         self.summary_view.setHtml(report.summary_html(self.tables, self.run_dir))
         self.table_choice.blockSignals(True)
         self.table_choice.clear()

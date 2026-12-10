@@ -30,6 +30,7 @@ plt.rcParams.update({
     "axes.edgecolor": TEXT2, "axes.labelcolor": TEXT, "xtick.color": TEXT2,
     "ytick.color": TEXT2, "axes.spines.top": False, "axes.spines.right": False,
     "svg.fonttype": "none", "pdf.fonttype": 42, "savefig.dpi": 300,
+    "axes.unicode_minus": False,
 })
 
 

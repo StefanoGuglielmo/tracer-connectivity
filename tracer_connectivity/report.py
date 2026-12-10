@@ -12,7 +12,7 @@ import pandas as pd
 
 def _fmt(v, digits=3):
     if v is None or (isinstance(v, float) and not np.isfinite(v)):
-        return "–"
+        return "-"
     if isinstance(v, (float, np.floating)):
         return f"{v:.{digits}g}"
     return html.escape(str(v))
@@ -131,7 +131,7 @@ def summary_html(tables, run_dir=None):
         view = cells[~_bool(cells["is_self"])].copy()
         view["median_rank"] = [ranks.get((a, b), np.nan)
                                for a, b in zip(view["source"], view["target"])]
-        view["iqr"] = [f"{_fmt(a)}–{_fmt(b)}" if np.isfinite(a) else "–"
+        view["iqr"] = [f"{_fmt(a)}-{_fmt(b)}" if np.isfinite(a) else "-"
                        for a, b in zip(view["q25"], view["q75"])]
         view = view.sort_values("median", ascending=False, na_position="last")
         parts.append(f"<h3>Connections (median {html.escape(label.lower())})</h3>"
@@ -166,7 +166,7 @@ def _ipsi_contra_section(cells, sides, label):
                             view["ipsi_median"].map(_fmt))
     return ("<h3>Ipsilateral and contralateral projections</h3>"
             f"<p>Median {html.escape(label.lower())} in the injected (ipsi) and the other "
-            "(contra) hemisphere. Ratio and laterality index (contra − ipsi)/(contra + ipsi) "
+            "(contra) hemisphere. Ratio and laterality index (contra - ipsi)/(contra + ipsi) "
             "are medians of the per-experiment values; the ratio is undefined when ipsi is "
             "0. " + " ".join(notes) + "</p>"
             + _table(view, ["source", "target", "n", "ipsi", "contra_median", "ratio_median",

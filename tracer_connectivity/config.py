@@ -1,15 +1,22 @@
 """Folders and analysis parameters."""
 
 import os
+import sys
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 
 def _data_dir():
     # TRACER_CONNECTIVITY_HOME, else the repository folder, else the working directory
-    # (when the package is installed into site-packages).
+    # (when the package is installed into site-packages). The standalone program keeps
+    # its data next to the .exe, or in Documents if that folder is not writable.
     if os.environ.get("TRACER_CONNECTIVITY_HOME"):
         return Path(os.environ["TRACER_CONNECTIVITY_HOME"]).expanduser().resolve()
+    if getattr(sys, "frozen", False):
+        folder = Path(sys.executable).resolve().parent
+        if os.access(folder, os.W_OK):
+            return folder
+        return Path.home() / "Documents" / "Tracer Connectivity"
     repo = Path(__file__).resolve().parent.parent
     return repo if (repo / "pyproject.toml").exists() else Path.cwd()
 

@@ -70,8 +70,8 @@ def figure_matrix(tables, scale="log"):
     return fig
 
 
-RANK_CLASSES = [(1, 5, "rank 1–5"), (6, 10, "rank 6–10"), (11, 25, "rank 11–25"),
-                (26, 50, "rank 26–50"), (51, np.inf, "rank > 50")]
+RANK_CLASSES = [(1, 5, "rank 1-5"), (6, 10, "rank 6-10"), (11, 25, "rank 11-25"),
+                (26, 50, "rank 26-50"), (51, np.inf, "rank > 50")]
 RANK_SHADES = [0.98, 0.80, 0.62, 0.44, 0.24]
 
 
@@ -135,7 +135,7 @@ def figure_connection_summary(tables, scale="log"):
                 continue
             row = lookup.loc[(s, t)]
             if row["n_valid"] == 0 or not row["median"] > 0:
-                ax.text(j, i, "–", ha="center", va="center", color=TEXT2, fontsize=11)
+                ax.text(j, i, "-", ha="center", va="center", color=TEXT2, fontsize=11)
                 continue
             ax.scatter([j], [i], s=size(row["median"]), color=rank_colour(row["median_rank"]),
                        edgecolor="#6f6f6f", linewidth=0.6, zorder=3)

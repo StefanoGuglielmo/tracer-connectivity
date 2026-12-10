@@ -84,8 +84,8 @@ connection, no further normalisation.</li>
 regions as single units and the source removed; comparable only within one region set.</li>
 <li>Ipsi/contra (optional): the same experiments and connections, measured in the injected
 hemisphere (the one holding most of the injection) and in the other one. Per experiment:
-contra/ipsi ratio (undefined when ipsi is 0) and laterality index (contra − ipsi)/(contra +
-ipsi), from −1 (ipsilateral only) to +1 (contralateral only). For a region projecting to
+contra/ipsi ratio (undefined when ipsi is 0) and laterality index (contra - ipsi)/(contra +
+ipsi), from -1 (ipsilateral only) to +1 (contralateral only). For a region projecting to
 itself only the contralateral value is used, since the ipsilateral one is the injection
 site.</li>
 <li>Absent, NaN and zero values are kept distinct and counted; nothing is converted to zero.

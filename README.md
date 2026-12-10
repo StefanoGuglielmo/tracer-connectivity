@@ -45,6 +45,26 @@ with.
 Results go to `output/`. `allen_cache/` and `output/` are created in the repository
 folder; set `TRACER_CONNECTIVITY_HOME` to keep them elsewhere.
 
+## Standalone Windows program
+
+No Python needed: download `TracerConnectivity-<version>-windows-x64.zip` (about 300 MB)
+from the [Releases page](https://github.com/StefanoGuglielmo/tracer-connectivity/releases),
+unzip it anywhere (for example in Documents) and run `TracerConnectivity.exe` in the
+unzipped folder. It is the desktop application described below, with the same package
+versions as `environment-lock-win64.yml`.
+
+- `allen_cache` and `output` are created next to `TracerConnectivity.exe`; if that
+  folder is not writable, in `Documents\Tracer Connectivity`. The first run with new
+  regions downloads their data, as explained above.
+- The program is not signed, so Windows may show "Windows protected your PC" the first
+  time: choose *More info* and then *Run anyway*.
+- The command-line tools are available only in the Python installation.
+
+To build it yourself, run `packaging\build_exe.bat` from the Anaconda Prompt with the
+environment active (the program is written to `dist\TracerConnectivity`). On GitHub,
+the `windows-exe` workflow builds it on Windows and attaches the zip to the release each
+time a version tag such as `v2.3.0` is pushed.
+
 ## Desktop application
 
 ```
@@ -74,7 +94,7 @@ stores a set of regions and parameters.
 |---|---|
 | ![Summary tab](docs/images/gui_summary.png) | ![Figures tab](docs/images/gui_figures.png) |
 
-## Example: entorhinal–hippocampal circuit
+## Example: entorhinal-hippocampal circuit
 
 ```
 python run_analysis.py --sources ENTl ENTm DG CA3 CA1 --ipsi-contra --figures --name hippocampal_circuit
@@ -106,9 +126,9 @@ possible because the projection volume is divided by the injection volume.
 |---|---|
 | ![Fig13 DG](docs/images/fig_ipsi_contra_DG.png) | ![Fig13 CA3](docs/images/fig_ipsi_contra_CA3.png) |
 
-DG → CA3 stays in the injected hemisphere (median laterality index −0.99), whereas CA3
+DG → CA3 stays in the injected hemisphere (median laterality index -0.99), whereas CA3
 also projects strongly to the other side: to the contralateral CA3 (median 1.35) and to
-the contralateral CA1 (4.1; laterality index −0.46).
+the contralateral CA1 (4.1; laterality index -0.46).
 
 ## Command line
 
@@ -160,7 +180,7 @@ sources.
   hemisphere is the one holding most of the injection; no experiment is excluded on this,
   and the share of each injection in its hemisphere is reported. Per experiment: the
   contra/ipsi ratio (undefined when ipsi is 0) and the laterality index
-  (contra − ipsi)/(contra + ipsi), from −1 (ipsilateral only) to +1 (contralateral only);
+  (contra - ipsi)/(contra + ipsi), from -1 (ipsilateral only) to +1 (contralateral only);
   medians per connection. When a region projects to itself only the contralateral value is
   used, because the ipsilateral one is the injection site.
 
@@ -182,7 +202,7 @@ Each run is saved in `output/<run name>/`:
 | `ipsi_contra_*.csv`, `*_median_matrix.csv` | ipsi/contra option: injected side, values, medians |
 | `run_parameters.json` | regions, parameters and software version (`--spec` repeats the run) |
 | `run_manifest.json` | provenance: versions, git commit, input files and results with checksums |
-| `run_log.txt`, `anatomy.npz` | run log; atlas sections for figures 8–9 |
+| `run_log.txt`, `anatomy.npz` | run log; atlas sections for figures 8-9 |
 | `figures/` | PNG (300 dpi), SVG and PDF |
 
 Figures: 1 injection QC · 2 strength per experiment · 3 A → B next to B → A ·
@@ -204,12 +224,13 @@ tracer_connectivity/
   regions.py       region parsing and validation
   measurements.py  experiment × region values shared by the analyses
   qc.py, strength.py, rank.py, profile.py, ipsi_contra.py
-  anatomy.py       coronal sections for figures 8–9
+  anatomy.py       coronal sections for figures 8-9
   pipeline.py      load → analyse → save, used by the CLI and the GUI
   report.py        summary.html
   provenance.py    run_manifest.json
   figures/, gui/, cli.py
 tests/             tests on a small synthetic atlas
+packaging/         recipe and script for the standalone Windows program
 docs/images/       screenshots and example figures for this README
 tools/compare_runs.py   compares the tables of two runs
 ```
@@ -257,10 +278,10 @@ noncommercial use under the Allen Institute's
 dataset as described in the Allen Institute
 [citation policy](https://alleninstitute.org/citation-policy/), and:
 
-- Oh SW et al. (2014). A mesoscale connectome of the mouse brain. *Nature* 508, 207–214.
+- Oh SW et al. (2014). A mesoscale connectome of the mouse brain. *Nature* 508, 207-214.
   https://doi.org/10.1038/nature13186
 - Wang Q et al. (2020). The Allen Mouse Brain Common Coordinate Framework: a 3D reference
-  atlas. *Cell* 181, 936–953. https://doi.org/10.1016/j.cell.2020.04.007
+  atlas. *Cell* 181, 936-953. https://doi.org/10.1016/j.cell.2020.04.007
 
 ## License
 
