@@ -1,0 +1,176 @@
+# Tracer Connectivity
+
+Measures anatomical connectivity between any brain regions you choose, using the
+anterograde tracer experiments of the
+[Allen Mouse Brain Connectivity Atlas](https://connectivity.brain-map.org/).
+For each source → target connection it reports injection quality control, projection
+strength and the rank of the target among all brain regions, with tables, a summary
+report and publication-ready figures. It can be used from a desktop application or from
+the command line.
+
+## Installation
+
+Requires [Anaconda or Miniconda](https://docs.conda.io/). AllenSDK 2.16.2 needs Python 3.10.
+
+```
+git clone <repository URL>
+cd tracer-connectivity
+conda env create -f environment.yml
+conda activate allen_connectivity
+python -m pytest            # optional check, about 30 s, no internet needed
+```
+
+`environment.yml` installs the package in editable mode with AllenSDK and the GUI.
+`environment-lock-win64.yml` is the exact Windows environment the results were validated
+with.
+
+Allen data are downloaded on first use (about 4 s per experiment) into `allen_cache/` and
+reused afterwards. Results go to `output/`. Both folders are created in the repository
+folder; set `TRACER_CONNECTIVITY_HOME` to keep them elsewhere.
+
+## Desktop application
+
+```
+python run_gui.py            # or double-click start_gui.bat on Windows
+```
+
+1. **Regions.** Browse or search the atlas tree; the number next to each region is how
+   many experiments have their primary injection there. Add regions as sources
+   (double-click) and, if different, as targets. To combine regions into one, select
+   them in a list and press *Group…*. The line under the lists reports overlapping or
+   invalid choices.
+2. **Analysis.** Set the injection QC threshold, choose whether to include target-defined
+   and SypEGFP experiments (see Methods) and press **Run analysis**. If no
+   experiment of a source region reaches the threshold, the program shows that region's
+   injection fractions and lets you set a threshold for that region only. *Advanced*
+   holds the low-n flag, the maximum injection allowed in a target and the output folder.
+3. **Results.** *Summary*, *Figures* (with figure options; *Redraw figures* does not reload
+   data), *Tables* and *Log*.
+
+*File → Open run* reopens an earlier run with its settings; *File → Save/Load settings*
+stores a set of regions and parameters.
+
+## Command line
+
+```
+python run_analysis.py --list-regions retrosplenial       # acronyms and experiment counts
+python run_analysis.py --sources ENT RSP --figures
+python run_analysis.py --sources RSPv RSPd --targets ENTl ENTm "HPFsub=CA1+SUB" --name my_run
+python run_analysis.py --sources CLA SUB --region-threshold CLA=0.5
+python run_analysis.py --spec output/my_run/run_parameters.json --name my_run_repeat
+python run_analysis.py --verify output/my_run     # results and cache match the manifest
+python make_figures.py --name my_run --scale linear --per-region
+```
+
+See `--help` of each script for all options.
+
+## Regions
+
+A region is an Allen acronym or structure id (`RSPv`, `886`), or a named group of
+structures (`PHR=ENT+POR`) whose values are summed. Regions must be at or above the
+**analysis level**, the 316 Allen summary structures on which injection QC and ranking are
+computed (a finer structure such as `CA1sp` is rejected with the parent to use), and they
+must not overlap. Fiber tracts are excluded from the analysis. Targets default to the
+sources.
+
+## Methods
+
+- **Experiments**: wild type and Cre driver lines whose primary injection lies in a source
+  region; the line and the experiment type are kept in every table. *Target-defined*
+  experiments (Ai75 reporter mice with retrograde CAV2-Cre injected in a target region)
+  label only the source neurons that project to that target, so they do not represent the
+  whole output of the source. *SypEGFP* experiments label synaptic terminals instead of
+  whole axons, so their values measure something slightly different. Both types are
+  excluded by default; include either or both with the checkboxes in the GUI or with
+  `--include-target-defined` and `--include-sypegfp`.
+- **Injection QC**: the dominant injection region across the whole brain must be a source
+  region holding at least the QC threshold (default 0.95) of the injection. For each
+  connection, experiments with any injection in the target are not used.
+- **Strength**: Allen `normalized_projection_volume`, both hemispheres, summarised as
+  median and IQR per connection without further normalisation.
+- **Rank**: position of the target among all summary structures, with the selected regions
+  as single units and the source removed; only positive values are ranked. Ranks depend on
+  the selected regions and are comparable only within one run.
+- **Missing values**: absent records, NaN and zero are kept apart and counted; nothing is
+  converted to zero.
+- **Low n**: connections with fewer than 5 valid experiments are flagged as exploratory.
+- **Ipsilateral / contralateral** (optional; GUI checkbox or `--ipsi-contra`): the same
+  experiments and connections, measured in the injected hemisphere and in the other one
+  (Allen left and right values, which add up to the combined value). The injected
+  hemisphere is the one holding most of the injection; no experiment is excluded on this,
+  and the share of each injection in its hemisphere is reported. Per experiment: the
+  contra/ipsi ratio (undefined when ipsi is 0) and the laterality index
+  (contra − ipsi)/(contra + ipsi), from −1 (ipsilateral only) to +1 (contralateral only);
+  medians per connection. When a region projects to itself only the contralateral value is
+  used, because the ipsilateral one is the injection site.
+
+Anterograde labelling is not functional connectivity, and A → B and B → A are measured
+with different experiments.
+
+## Outputs
+
+Each run is saved in `output/<run name>/`:
+
+| File | Content |
+|---|---|
+| `summary.html` | parameters, QC per region, connections sorted by strength, warnings |
+| `experiment_qc.csv` | every experiment: type, mouse line, injection fractions, QC decision |
+| `pair_qc.csv` | experiment × target: used, or excluded for injection in the target |
+| `cohort_sizes.csv`, `rejections.csv` | experiments per connection; QC decisions per region |
+| `strength_*.csv`, `rank_*.csv` | per experiment and per connection; median strength matrix |
+| `target_profile.csv` | brain-wide targets of each source |
+| `ipsi_contra_*.csv`, `*_median_matrix.csv` | ipsi/contra option: injected side, values, medians |
+| `run_parameters.json` | regions, parameters and software version (`--spec` repeats the run) |
+| `run_manifest.json` | provenance: versions, git commit, input files and results with checksums |
+| `run_log.txt`, `anatomy.npz` | run log; atlas sections for figures 8–9 |
+| `figures/` | PNG (300 dpi), SVG and PDF |
+
+Figures: 1 injection QC · 2 strength per experiment · 3 A → B next to B → A ·
+4 median strength matrix · 5 rank · 6 network · 7 brain-wide target profile ·
+8 injection sites on coronal sections · 9 projection map on coronal sections ·
+10 connection summary (size = strength, colour = rank) · 11 strongest connections ·
+12 ipsilateral and contralateral matrices · 13 ipsi vs contra per experiment and laterality
+index (12 and 13 only with the ipsi/contra option).
+With the per-region option, each source region also gets its own set. In the figures,
+filled circles are Cre lines, open circles wild type and triangles target-defined
+experiments.
+
+## Project layout
+
+```
+tracer_connectivity/
+  atlas/           atlas access; allen_mouse.py holds all AllenSDK code
+  ontology.py      structure hierarchy
+  regions.py       region parsing and validation
+  measurements.py  experiment × region values shared by the analyses
+  qc.py, strength.py, rank.py, profile.py
+  anatomy.py       coronal sections for figures 8–9
+  pipeline.py      load → analyse → save, used by the CLI and the GUI
+  report.py        summary.html
+  figures/, gui/, cli.py
+tests/             tests on a small synthetic atlas
+tools/compare_runs.py   compares the tables of two runs
+```
+
+Another atlas can be added by subclassing `tracer_connectivity.atlas.base.Atlas` and
+registering it in `atlas/__init__.py`; `tests/synthetic_atlas.py` is a minimal example.
+
+## Testing
+
+`python -m pytest` runs the tests on a synthetic atlas. To compare against saved runs
+with the real data, set `TC_REFERENCE_DIR` to a folder of reference runs before running
+pytest; each run is repeated from its `run_parameters.json` and every table is compared.
+`python tools/compare_runs.py RUN_A RUN_B` compares two runs directly.
+
+## Data and citation
+
+The repository contains no Allen data; they are downloaded through AllenSDK when the
+program runs. The Allen Mouse Brain Connectivity Atlas is © Allen Institute for Brain
+Science, free for noncommercial use under the Allen Institute's
+[terms of use](https://alleninstitute.org/terms-of-use/). Results should cite the
+dataset as described in the Allen Institute
+[citation policy](https://alleninstitute.org/citation-policy/), and:
+
+- Oh SW et al. (2014). A mesoscale connectome of the mouse brain. *Nature* 508, 207–214.
+- Wang Q et al. (2020). The Allen Mouse Brain Common Coordinate Framework: a 3D reference
+  atlas. *Cell* 181, 936–953.

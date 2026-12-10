@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tracer-connectivity"
+dynamic = ["version"]
+description = "Injection QC, projection strength and rank between any brain regions from anterograde tracer experiments (Allen Mouse Brain Connectivity Atlas)"
+readme = "README.md"
+requires-python = ">=3.10,<3.12"
+dependencies = [
+    "numpy",
+    "pandas",
+    "matplotlib>=3.7",
+    "networkx>=3.0",
+    "scipy>=1.9",
+    "scikit-image>=0.20",
+]
+
+[project.optional-dependencies]
+allen = ["allensdk==2.16.2"]     # pins pandas 1.5.3 and numpy < 1.24
+gui = ["PySide6>=6.5"]
+test = ["pytest"]
+
+[project.scripts]
+tracer-analysis = "tracer_connectivity.cli:analyse_main"
+tracer-figures = "tracer_connectivity.cli:figures_main"
+
+[project.gui-scripts]
+tracer-gui = "tracer_connectivity.gui:main"
+
+[tool.setuptools.packages.find]
+include = ["tracer_connectivity*"]
+
+[tool.setuptools.dynamic]
+version = {attr = "tracer_connectivity.__version__"}
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

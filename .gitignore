@@ -1,0 +1,22 @@
+# Downloaded atlas data and results (large; recreated by the program)
+allen_cache/
+output/
+
+# Previous version and its change notes, kept locally only
+archive/
+CHANGES.md
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
