@@ -1,0 +1,27 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    # Synthetic-atlas tests: no AllenSDK, no network, no GUI needed.
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install (same pandas/numpy as AllenSDK 2.16.2)
+        run: |
+          python -m pip install --upgrade pip
+          pip install "pandas==1.5.3" "numpy<1.24" -e . pytest
+      - name: Run tests
+        env:
+          MPLBACKEND: Agg
+        run: python -m pytest -q

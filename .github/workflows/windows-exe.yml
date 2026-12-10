@@ -1,0 +1,50 @@
+name: windows-exe
+
+# Builds the standalone Windows program. A tag such as v2.3.0 attaches the zip to the
+# GitHub release of that tag; "Run workflow" (Actions tab) builds it as a download only.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install the validated package versions (environment-lock-win64.yml)
+        shell: bash
+        run: |
+          python packaging/lock_requirements.py environment-lock-win64.yml > requirements-lock.txt
+          python -m pip install --upgrade pip
+          pip install -r requirements-lock.txt "PySide6==6.12.1" "pyinstaller==6.22.3" pytest
+      - name: Run tests
+        env:
+          MPLBACKEND: Agg
+        run: python -m pytest -q
+      - name: Build
+        run: python -m PyInstaller --noconfirm packaging/tracer_connectivity.spec
+      - name: Zip
+        shell: bash
+        run: |
+          name="TracerConnectivity-${GITHUB_REF_NAME}-windows-x64"
+          [ "$GITHUB_REF_TYPE" = "tag" ] || name="TracerConnectivity-windows-x64"
+          cd dist && 7z a -tzip "../$name.zip" TracerConnectivity > /dev/null
+          echo "ZIP=$name.zip" >> "$GITHUB_ENV"
+      - name: Attach to the release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.ZIP }}
+      - name: Keep as a download (manual runs)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: TracerConnectivity-windows-x64
+          path: ${{ env.ZIP }}
