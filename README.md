@@ -174,3 +174,9 @@ dataset as described in the Allen Institute
 - Oh SW et al. (2014). A mesoscale connectome of the mouse brain. *Nature* 508, 207–214.
 - Wang Q et al. (2020). The Allen Mouse Brain Common Coordinate Framework: a 3D reference
   atlas. *Cell* 181, 936–953.
+
+## License
+
+The code is released under the MIT License (see `LICENSE`). The license covers this
+software only, not the Allen data it downloads, which remain under the Allen Institute's
+terms of use.

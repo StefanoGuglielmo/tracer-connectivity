@@ -7,6 +7,7 @@ name = "tracer-connectivity"
 dynamic = ["version"]
 description = "Injection QC, projection strength and rank between any brain regions from anterograde tracer experiments (Allen Mouse Brain Connectivity Atlas)"
 readme = "README.md"
+license = {text = "MIT"}
 requires-python = ">=3.10,<3.12"
 dependencies = [
     "numpy",
