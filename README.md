@@ -8,6 +8,13 @@ strength and the rank of the target among all brain regions, with tables, a summ
 report and publication-ready figures. It can be used from a desktop application or from
 the command line.
 
+![Selecting entorhinal and hippocampal regions, running the analysis and browsing the
+results](docs/images/demo.gif)
+
+*A complete run in the desktop application: lateral and medial entorhinal cortex (ENTl,
+ENTm), dentate gyrus (DG), CA3 and CA1 as sources and targets, with the
+ipsilateral/contralateral option (data already in the local cache).*
+
 ## Installation
 
 Requires [Anaconda or Miniconda](https://docs.conda.io/). AllenSDK 2.16.2 needs Python 3.10.
@@ -40,7 +47,8 @@ python run_gui.py            # or double-click start_gui.bat on Windows
    them in a list and press *Group…*. The line under the lists reports overlapping or
    invalid choices.
 2. **Analysis.** Set the injection QC threshold, choose whether to include target-defined
-   and SypEGFP experiments (see Methods) and press **Run analysis**. If no
+   and SypEGFP experiments (see Methods) and whether to add the ipsilateral/contralateral
+   analysis, and press **Run analysis**. If no
    experiment of a source region reaches the threshold, the program shows that region's
    injection fractions and lets you set a threshold for that region only. *Advanced*
    holds the low-n flag, the maximum injection allowed in a target and the output folder.
@@ -49,6 +57,45 @@ python run_gui.py            # or double-click start_gui.bat on Windows
 
 *File → Open run* reopens an earlier run with its settings; *File → Save/Load settings*
 stores a set of regions and parameters.
+
+| Summary of a run | Figures tab |
+|---|---|
+| ![Summary tab](docs/images/gui_summary.png) | ![Figures tab](docs/images/gui_figures.png) |
+
+## Example: entorhinal–hippocampal circuit
+
+```
+python run_analysis.py --sources ENTl ENTm DG CA3 CA1 --ipsi-contra --figures --name hippocampal_circuit
+python make_figures.py --name hippocampal_circuit --per-region
+```
+
+Default settings: QC threshold 0.95, wild type and Cre-line experiments. Accepted
+experiments: ENTl 11 of 42, ENTm 11 of 38, DG 14 of 43, CA3 10 of 29, CA1 8 of 33.
+
+| Median strength matrix (Fig4) | Ipsilateral and contralateral matrices (Fig12) |
+|---|---|
+| ![Fig4](docs/images/fig_matrix.png) | ![Fig12](docs/images/fig_ipsi_contra_matrix.png) |
+
+| Network of median projections (Fig6) | Strength and rank of each connection (Fig10) |
+|---|---|
+| ![Fig6](docs/images/fig_network.png) | ![Fig10](docs/images/fig_connection_summary.png) |
+
+The strongest connections follow the classical circuit: CA3 → CA1 (median 14.5, the
+first target of CA3 among 315 regions), DG → CA3 (1.7, first target of DG), and the
+entorhinal projections to DG and CA1 (ENTm → DG 1.7, ENTl → CA1 1.1). Values above 1 are
+possible because the projection volume is divided by the injection volume.
+
+| Injection sites (Fig8) | Median projection on coronal sections (Fig9) |
+|---|---|
+| ![Fig8](docs/images/fig_injections_coronal.png) | ![Fig9](docs/images/fig_projection_map.png) |
+
+| Ipsi vs contra, from DG (Fig13) | Ipsi vs contra, from CA3 (Fig13) |
+|---|---|
+| ![Fig13 DG](docs/images/fig_ipsi_contra_DG.png) | ![Fig13 CA3](docs/images/fig_ipsi_contra_CA3.png) |
+
+DG → CA3 stays in the injected hemisphere (median laterality index −0.99), whereas CA3
+also projects strongly to the other side: to the contralateral CA3 (median 1.35) and to
+the contralateral CA1 (4.1; laterality index −0.46).
 
 ## Command line
 
@@ -143,12 +190,14 @@ tracer_connectivity/
   ontology.py      structure hierarchy
   regions.py       region parsing and validation
   measurements.py  experiment × region values shared by the analyses
-  qc.py, strength.py, rank.py, profile.py
+  qc.py, strength.py, rank.py, profile.py, ipsi_contra.py
   anatomy.py       coronal sections for figures 8–9
   pipeline.py      load → analyse → save, used by the CLI and the GUI
   report.py        summary.html
+  provenance.py    run_manifest.json
   figures/, gui/, cli.py
 tests/             tests on a small synthetic atlas
+docs/images/       screenshots and example figures for this README
 tools/compare_runs.py   compares the tables of two runs
 ```
 
@@ -165,8 +214,9 @@ pytest; each run is repeated from its `run_parameters.json` and every table is c
 ## Data and citation
 
 The repository contains no Allen data; they are downloaded through AllenSDK when the
-program runs. The Allen Mouse Brain Connectivity Atlas is © Allen Institute for Brain
-Science, free for noncommercial use under the Allen Institute's
+program runs; the example figures in `docs/images` are derived from them. The Allen
+Mouse Brain Connectivity Atlas is © Allen Institute for Brain Science, free for
+noncommercial use under the Allen Institute's
 [terms of use](https://alleninstitute.org/terms-of-use/). Results should cite the
 dataset as described in the Allen Institute
 [citation policy](https://alleninstitute.org/citation-policy/), and:
