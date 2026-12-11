@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below, together with the Allen Mouse Brain Connectivity Atlas (Oh et al., 2014)."
 type: software
-title: "Tracer Connectivity: injection QC, projection strength and rank between brain regions from the Allen Mouse Brain Connectivity Atlas"
+title: "Tracer Connectivity"
 authors:
   - family-names: Guglielmo
     given-names: Stefano

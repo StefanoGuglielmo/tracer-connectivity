@@ -247,26 +247,20 @@ pytest; each run is repeated from its `run_parameters.json` and every table is c
 
 ## Citing
 
-If you use Tracer Connectivity in a publication, please cite the software with the
-version you used (shown in each run's `run_parameters.json` and `run_manifest.json`):
+If you use Tracer Connectivity in your research, please cite the specific version used:
 
-> Guglielmo S. (2026). *Tracer Connectivity* (version 2.3.0) [Computer software].
-> https://github.com/StefanoGuglielmo/tracer-connectivity
+Guglielmo, S. (2026). *Tracer Connectivity* (Version 2.3.0) [Computer software]. GitHub.
+https://github.com/StefanoGuglielmo/tracer-connectivity
 
 ```bibtex
 @software{guglielmo_tracer_connectivity,
   author  = {Guglielmo, Stefano},
-  title   = {Tracer Connectivity: injection QC, projection strength and rank between
-             brain regions from the Allen Mouse Brain Connectivity Atlas},
+  title   = {Tracer Connectivity},
   version = {2.3.0},
   year    = {2026},
   url     = {https://github.com/StefanoGuglielmo/tracer-connectivity}
 }
 ```
-
-GitHub's *Cite this repository* button (from `CITATION.cff`) gives the same reference in
-APA and BibTeX format. Please also cite the Allen data the results are based on (next
-section).
 
 ## Data and citation
 
