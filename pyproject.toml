@@ -33,6 +33,9 @@ tracer-gui = "tracer_connectivity.gui:main"
 [tool.setuptools.packages.find]
 include = ["tracer_connectivity*"]
 
+[tool.setuptools.package-data]
+"tracer_connectivity.gui" = ["assets/*.svg", "assets/fonts/*.ttf", "assets/fonts/*.txt"]
+
 [tool.setuptools.dynamic]
 version = {attr = "tracer_connectivity.__version__"}
 

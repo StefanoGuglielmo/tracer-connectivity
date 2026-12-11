@@ -5,12 +5,29 @@ import subprocess
 import sys
 
 import pandas as pd
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QPainter, QPixmap
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QBrush, QColor, QFont, QIcon, QPainter, QPainterPath, QPixmap
 from PySide6.QtWidgets import (
-    QAbstractItemView, QGraphicsPixmapItem, QGraphicsScene, QGraphicsView, QHBoxLayout,
-    QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
-    QPushButton, QTreeWidget, QTreeWidgetItem, QTreeWidgetItemIterator, QVBoxLayout, QWidget)
+    QAbstractItemView, QGraphicsDropShadowEffect, QGraphicsPixmapItem, QGraphicsScene,
+    QGraphicsView, QHBoxLayout,
+    QHeaderView, QInputDialog, QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem,
+    QMessageBox, QPushButton, QTreeWidget, QTreeWidgetItem, QTreeWidgetItemIterator,
+    QVBoxLayout, QWidget)
+
+from .theme import COLORS, icon
+
+
+def flat_button(text, tip=None, icon_name=None, checkable=False):
+    button = QPushButton(text)
+    button.setProperty("flat", True)
+    button.setCursor(Qt.PointingHandCursor)
+    button.setCheckable(checkable)
+    if icon_name:
+        button.setIcon(icon(icon_name))
+        button.setIconSize(QSize(16, 16))
+    if tip:
+        button.setToolTip(tip)
+    return button
 
 
 def open_path(path):
@@ -37,12 +54,21 @@ class ImageView(QGraphicsView):
         self.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         self.setDragMode(QGraphicsView.ScrollHandDrag)
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
-        self.setBackgroundBrush(Qt.white)
+        self.setObjectName("lightbox")
+        self.setBackgroundBrush(QColor(COLORS["rail"]))
+        self.setFrameShape(QGraphicsView.NoFrame)
+        shadow = QGraphicsDropShadowEffect()
+        shadow.setBlurRadius(46)
+        shadow.setOffset(0, 10)
+        shadow.setColor(QColor(0, 0, 0, 170))
+        self.item.setGraphicsEffect(shadow)       # the figure lies on the canvas like a slide
         self.fitting = True
 
     def load(self, path):
         self.item.setPixmap(QPixmap(str(path)) if path else QPixmap())
-        self.scene().setSceneRect(self.item.boundingRect())
+        rect = self.item.boundingRect()
+        margin = 0.05 * max(rect.width(), rect.height())
+        self.scene().setSceneRect(rect.adjusted(-margin, -margin, margin, margin))
         self.fit()
 
     def scale_factor(self):
@@ -52,7 +78,7 @@ class ImageView(QGraphicsView):
         if self.item.pixmap().isNull():
             return
         self.fitting = True
-        self.fitInView(self.item, Qt.KeepAspectRatio)
+        self.fitInView(self.sceneRect(), Qt.KeepAspectRatio)
         self.zoom_changed.emit(self.scale_factor())
 
     def actual_size(self):
@@ -88,22 +114,21 @@ class ZoomBar(QWidget):
         super().__init__()
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
-        for text, action, tip in (("Fit", view.fit, "Fit the whole figure in the window"),
-                                  ("100%", view.actual_size, "Full resolution"),
-                                  ("-", lambda: view.zoom_by(1 / 1.25), "Zoom out"),
-                                  ("+", lambda: view.zoom_by(1.25), "Zoom in")):
-            button = QPushButton(text)
-            button.setToolTip(tip)
-            button.setFixedWidth(52)
+        row.setSpacing(2)
+        for name, action, tip in (("fit", view.fit, "Fit the whole figure (double-click)"),
+                                  ("one", view.actual_size, "Full resolution (100%)"),
+                                  ("minus", lambda: view.zoom_by(1 / 1.25), "Zoom out (wheel)"),
+                                  ("plus", lambda: view.zoom_by(1.25), "Zoom in (wheel)")):
+            button = flat_button("", tip, name)
+            button.setFixedSize(32, 30)
             button.clicked.connect(action)
             row.addWidget(button)
         self.label = QLabel("")
-        self.label.setMinimumWidth(56)
+        self.label.setObjectName("mono")
+        self.label.setMinimumWidth(48)
+        self.label.setAlignment(Qt.AlignCenter)
+        self.label.setToolTip("Wheel: zoom · Drag: move · Double-click: fit")
         row.addWidget(self.label)
-        hint = QLabel("Wheel: zoom · Drag: move · Double-click: fit")
-        hint.setStyleSheet("color: #666666;")
-        row.addWidget(hint)
-        row.addStretch()
         for widget in extra:
             row.addWidget(widget)
         view.zoom_changed.connect(lambda f: self.label.setText(f"{f * 100:.0f}%"))
@@ -116,17 +141,20 @@ class FigureWindow(QWidget):
         self.setWindowTitle(f"{title} - {path.name}")
         layout = QVBoxLayout(self)
         self.view = ImageView()
-        folder = QPushButton("Open folder")
+        folder = flat_button("Open folder", icon_name="folder")
         folder.setToolTip(str(path.parent))
         folder.clicked.connect(lambda: open_path(path.parent))
-        layout.addWidget(ZoomBar(self.view, extra=[folder]))
+        bar = QHBoxLayout()
+        bar.addStretch()
+        bar.addWidget(ZoomBar(self.view, extra=[folder]))
+        layout.addLayout(bar)
         layout.addWidget(self.view, 1)
         self.resize(1200, 850)
         self.view.load(path)
 
 
 class FrameModel(QAbstractTableModel):
-    """Read-only, sortable DataFrame view; low-n rows in orange."""
+    """Read-only, sortable DataFrame view; low-n rows in orange on a pale orange band."""
 
     def __init__(self, frame=None):
         super().__init__()
@@ -141,8 +169,11 @@ class FrameModel(QAbstractTableModel):
         return len(self.frame.columns)
 
     def data(self, index, role=Qt.DisplayRole):
-        if role == Qt.ForegroundRole and self._flag is not None and self._flag[index.row()]:
-            return QBrush(QColor("#b35900"))
+        if self._flag is not None and self._flag[index.row()]:
+            if role == Qt.ForegroundRole:
+                return QBrush(QColor(COLORS["warning"]))
+            if role == Qt.BackgroundRole:
+                return QBrush(QColor(COLORS["warning_soft"]))
         if role != Qt.DisplayRole:
             return None
         value = self.frame.iat[index.row(), index.column()]
@@ -178,8 +209,11 @@ class RegionBrowser(QWidget):
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        self._mono = QFont("JetBrains Mono")
+        self._mono.setPointSizeF(9)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Search regions (acronym or name)…")
+        self.search.addAction(icon("search", COLORS["muted"]), QLineEdit.LeadingPosition)
+        self.search.setPlaceholderText("Search regions by acronym or name")
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._filter)
         layout.addWidget(self.search)
@@ -194,8 +228,9 @@ class RegionBrowser(QWidget):
         header.setSectionResizeMode(0, QHeaderView.Stretch)
         header.setSectionResizeMode(1, QHeaderView.Fixed)
         header.resizeSection(1, self.tree.fontMetrics().horizontalAdvance("00000") + 16)
-        self.tree.setIndentation(14)
-        self.tree.setMinimumHeight(280)
+        self.tree.setIndentation(16)
+        self.tree.setMinimumHeight(220)
+        self.tree.setAlternatingRowColors(False)
         self.tree.setToolTip(
             "Regions at or above the level used for injection QC and ranking.\n"
             "Exps = experiments whose primary injection lies in the region (before QC);\n"
@@ -205,8 +240,10 @@ class RegionBrowser(QWidget):
             item.data(0, Qt.UserRole), False))
         layout.addWidget(self.tree)
         row = QHBoxLayout()
-        for text, to_targets in (("Add to sources ↓", False), ("Add to targets ↓", True)):
+        for text, to_targets in (("Add to sources", False), ("Add to targets", True)):
             button = QPushButton(text)
+            button.setIcon(icon("plus", COLORS["text2"]))
+            button.setCursor(Qt.PointingHandCursor)
             button.clicked.connect(lambda _=False, t=to_targets: self._emit_selected(t))
             row.addWidget(button)
         layout.addLayout(row)
@@ -222,8 +259,9 @@ class RegionBrowser(QWidget):
                             + (" - analysis level" if row.is_partition
                                else " - contains several analysis-level regions"))
             item.setTextAlignment(1, Qt.AlignRight | Qt.AlignVCenter)
-            if not row.n_experiments:
-                item.setForeground(1, QBrush(QColor("#999999")))
+            item.setForeground(1, QBrush(QColor(COLORS["text2"] if row.n_experiments
+                                                else COLORS["border2"])))
+            item.setFont(1, self._mono)
             parent = items.get(row.parent_id)
             (parent.addChild(item) if parent is not None else self.tree.addTopLevelItem(item))
             items[row.structure_id] = item
@@ -265,25 +303,60 @@ class RegionList(QWidget):
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        self.title = QLabel(title)
-        layout.addWidget(self.title)
+        layout.setSpacing(4)
+        self.title = title
         self.list = QListWidget()
+        self.list.setObjectName("chips")
         self.list.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        self.list.setMinimumHeight(60)
-        self.list.setMaximumHeight(110)
+        self.list.setFlow(QListView.LeftToRight)
+        self.list.setWrapping(True)
+        self.list.setResizeMode(QListView.Adjust)
+        self.list.setSpacing(0)
+        self.list.setMinimumHeight(38)
+        self.list.setMaximumHeight(150)
+        self.list.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.list.setToolTip("Click to select (Ctrl/Shift for several), then Remove or Group")
         layout.addWidget(self.list)
+        self.empty = QLabel("None yet: double-click a region in the tree, or select it and "
+                            "press Add.")
+        self.empty.setObjectName("hint")
+        self.empty.setWordWrap(True)
+        layout.addWidget(self.empty)
         buttons = QHBoxLayout()
-        self.remove_button = QPushButton("Remove")
-        self.group_button = QPushButton("Group…")
-        self.group_button.setToolTip("Combine the selected regions into one named region "
-                                     "(values are summed over its members)")
-        self.clear_button = QPushButton("Clear")
+        buttons.setSpacing(2)
+        self.remove_button = flat_button("Remove", "Remove the selected regions", "x")
+        self.group_button = flat_button("Group…", "Combine the selected regions into one "
+                                                   "named region (values are summed over its "
+                                                   "members)", "group")
+        self.clear_button = flat_button("Clear all", None, "trash")
         for b in (self.remove_button, self.group_button, self.clear_button):
             buttons.addWidget(b)
+        buttons.addStretch()
         layout.addLayout(buttons)
         self.remove_button.clicked.connect(self.remove_selected)
         self.group_button.clicked.connect(self.group_selected)
         self.clear_button.clicked.connect(self.clear)
+        self.changed.connect(self._update_empty)
+        self._update_empty()
+
+    def _fit_height(self):
+        """Grow with the chips (up to the maximum height) instead of scrolling early."""
+        rect = QRect()
+        for i in range(self.list.count()):
+            rect = rect.united(self.list.visualItemRect(self.list.item(i)))
+        self.list.setFixedHeight(max(38, min(150, rect.height() + 12)))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        QTimer.singleShot(0, self._fit_height)
+
+    def _update_empty(self):
+        QTimer.singleShot(0, self._fit_height)
+        empty = self.list.count() == 0
+        self.empty.setVisible(empty)
+        self.list.setVisible(not empty)
+        for b in (self.remove_button, self.group_button, self.clear_button):
+            b.setVisible(not empty)
 
     def specs(self):
         return [self.list.item(i).data(Qt.UserRole) for i in range(self.list.count())]
@@ -334,3 +407,79 @@ class RegionList(QWidget):
         for item in items:
             self.list.takeItem(self.list.row(item))
         self.add(f"{name.strip()}={'+'.join(members)}")
+
+
+class FigureList(QListWidget):
+    """Figure thumbnails with the label below; used like a combo box by the window."""
+
+    currentIndexChanged = Signal(int)
+    THUMB = QSize(168, 112)
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("thumbs")
+        self.setIconSize(self.THUMB)
+        self.setViewMode(QListView.IconMode)
+        self.setFlow(QListView.TopToBottom)
+        self.setWrapping(False)
+        self.setMovement(QListView.Static)
+        self.setResizeMode(QListView.Adjust)
+        self.setSpacing(2)
+        self.setUniformItemSizes(False)
+        self.setWordWrap(True)
+        self.setTextElideMode(Qt.ElideNone)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._labels = []
+        self._icons = {}
+        self.currentRowChanged.connect(self.currentIndexChanged.emit)
+
+    def _icon(self, path):
+        key = (str(path), path.stat().st_mtime if path.exists() else 0)
+        if key not in self._icons:
+            pixmap = QPixmap(str(path))
+            if not pixmap.isNull():
+                pixmap = pixmap.scaled(self.THUMB - QSize(14, 14), Qt.KeepAspectRatio,
+                                       Qt.SmoothTransformation)
+            canvas = QPixmap(self.THUMB)
+            canvas.fill(Qt.transparent)
+            painter = QPainter(canvas)
+            painter.setRenderHint(QPainter.Antialiasing)
+            card = QPainterPath()
+            card.addRoundedRect(0, 0, self.THUMB.width(), self.THUMB.height(), 6, 6)
+            painter.fillPath(card, QColor(COLORS["lightbox"]))
+            painter.setClipPath(card)
+            painter.drawPixmap((self.THUMB.width() - pixmap.width()) // 2,
+                               (self.THUMB.height() - pixmap.height()) // 2, pixmap)
+            painter.end()
+            thumb = QIcon(canvas)
+            thumb.addPixmap(canvas, QIcon.Selected)    # no selection tint over the figure
+            self._icons[key] = thumb
+        return self._icons[key]
+
+    def set_figures(self, files):
+        self.clear()
+        self._labels = [label for label, _ in files]
+        for label, path in files:
+            number, _, title = label.partition("  ")
+            item = QListWidgetItem(self._icon(path), f"{number}  {title.strip()}")
+            item.setToolTip(f"{label}\n{path.name}")
+            item.setSizeHint(QSize(self.THUMB.width() + 12, self.THUMB.height() + 48))
+            item.setTextAlignment(Qt.AlignHCenter | Qt.AlignTop)
+            self.addItem(item)
+
+    def clear(self):
+        super().clear()
+        self._labels = []
+
+    # combo-box style access
+    def currentIndex(self):
+        return self.currentRow()
+
+    def setCurrentIndex(self, index):
+        self.setCurrentRow(index)
+
+    def itemText(self, index):
+        return self._labels[index] if 0 <= index < len(self._labels) else ""
+
+    def currentText(self):
+        return self.itemText(self.currentRow())

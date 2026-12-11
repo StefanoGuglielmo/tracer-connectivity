@@ -6,8 +6,8 @@ authors:
   - family-names: Guglielmo
     given-names: Stefano
     orcid: "https://orcid.org/0009-0005-8892-966X"
-version: 2.3.0
-date-released: 2026-12-10
+version: 2.4.0
+date-released: 2026-12-11
 license: MIT
 repository-code: "https://github.com/StefanoGuglielmo/tracer-connectivity"
 url: "https://github.com/StefanoGuglielmo/tracer-connectivity"

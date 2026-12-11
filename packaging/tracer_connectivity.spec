@@ -15,6 +15,10 @@ hidden = collect_submodules("tracer_connectivity") + [
     "matplotlib.backends.backend_agg", "matplotlib.backends.backend_svg",
     "matplotlib.backends.backend_pdf"]
 datas = []
+# the window's icons and logo, then the NWB schema files AllenSDK needs
+datas += collect_data_files("tracer_connectivity",
+                            includes=["gui/assets/*.svg", "gui/assets/fonts/*.ttf",
+                                      "gui/assets/fonts/*.txt"])
 for package in ("allensdk", "pynwb", "hdmf"):
     datas += collect_data_files(package, include_py_files=False)
 # package versions for run_manifest.json
@@ -43,6 +47,6 @@ exe = EXE(
     exclude_binaries=True,
     name="TracerConnectivity",
     console=False,
-    icon=None,
+    icon=os.path.join(SPECPATH, "logo.ico"),
 )
 COLLECT(exe, analysis.binaries, analysis.datas, name="TracerConnectivity")

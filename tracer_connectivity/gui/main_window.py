@@ -2,20 +2,21 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QAction, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout,
-    QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit,
-    QProgressBar, QPushButton, QRadioButton, QScrollArea, QSpinBox, QSplitter, QTableView,
-    QTabWidget, QTextBrowser, QVBoxLayout, QWidget)
+    QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox,
+    QPlainTextEdit, QProgressBar, QPushButton, QRadioButton, QScrollArea, QSpinBox,
+    QStackedWidget, QTableView, QTextBrowser, QToolButton, QVBoxLayout, QWidget)
 
-from .. import APP_NAME, figures, pipeline, regions, report
+from .. import APP_NAME, __version__, figures, pipeline, regions, report
 from ..config import Config, RunSpec, check_run_name
-from . import tasks
+from . import tasks, theme
 from .dialogs import AboutDialog, ThresholdDialog
-from .widgets import (FigureWindow, FrameModel, ImageView, RegionBrowser, RegionList, ZoomBar,
-                      open_path)
+from .effects import Constellation, Spinner, Stage, Toast, glow, slide
+from .widgets import (FigureList, FigureWindow, FrameModel, ImageView, RegionBrowser,
+                      RegionList, ZoomBar, flat_button, open_path)
 
 TABLE_NAMES = {
     "strength_cells": "Strength per connection",
@@ -34,6 +35,137 @@ TABLE_NAMES = {
 }
 
 
+SETUP_WIDTH = 410
+OPTIONS_WIDTH = 300
+PAGES = ("Summary", "Figures", "Tables", "Log")
+
+
+def card(title=None, step=None, hint=None):
+    """A rounded panel with an optional numbered title row."""
+    frame = QFrame()
+    frame.setProperty("card", True)
+    layout = QVBoxLayout(frame)
+    layout.setContentsMargins(16, 14, 16, 16)
+    layout.setSpacing(10)
+    if title:
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        if step is not None:
+            badge = QLabel(str(step))
+            badge.setObjectName("stepBadge")
+            badge.setAlignment(Qt.AlignCenter)
+            row.addWidget(badge)
+        label = QLabel(title)
+        label.setObjectName("cardTitle")
+        row.addWidget(label)
+        row.addStretch()
+        if hint:
+            note = QLabel(hint)
+            note.setObjectName("hint")
+            row.addWidget(note)
+        layout.addLayout(row)
+    return frame, layout
+
+
+def section(text):
+    label = QLabel(text.upper())
+    label.setObjectName("sectionLabel")
+    return label
+
+
+class Kpi(QFrame):
+    """A key number with its caption and a thin gradient line."""
+
+    def __init__(self, label):
+        super().__init__()
+        self.setObjectName("kpi")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 12, 18, 12)
+        layout.setSpacing(2)
+        self.value = QLabel("-")
+        self.value.setObjectName("kpiValue")
+        caption = QLabel(label.upper())
+        caption.setObjectName("kpiLabel")
+        bar = QFrame()
+        bar.setObjectName("kpiBar")
+        bar.setFixedWidth(26)
+        layout.addWidget(bar)
+        layout.addSpacing(6)
+        layout.addWidget(self.value)
+        layout.addWidget(caption)
+
+    def set(self, value, tip=""):
+        self.value.setText(str(value))
+        self.setToolTip(tip)
+
+
+class Welcome(QWidget):
+    """First screen: what the program does, in three steps, over a moving connectome."""
+
+    def __init__(self):
+        super().__init__()
+        grid = QGridLayout(self)
+        grid.setContentsMargins(0, 0, 0, 0)
+        self.network = Constellation()
+        grid.addWidget(self.network, 0, 0)
+        content = QWidget()
+        col = QVBoxLayout(content)
+        col.setContentsMargins(56, 56, 56, 40)
+        col.setSpacing(10)
+        eyebrow = section("Anterograde tracer connectivity · Allen Mouse Brain Atlas")
+        col.addWidget(eyebrow)
+        col.addSpacing(6)
+        title = QLabel("Map the projections")
+        title.setObjectName("heroTitle")
+        accent = QLabel("between brain regions.")
+        accent.setObjectName("heroAccent")
+        col.addWidget(title)
+        col.addWidget(accent)
+        col.addStretch(1)
+        tiles = QHBoxLayout()
+        tiles.setSpacing(14)
+        for number, head, body in (
+                ("01", "Choose regions", "Search the atlas tree and double-click a region to "
+                                         "add it. Targets are the same regions unless you "
+                                         "switch off Targets = sources."),
+                ("02", "Set the analysis", "Injection QC threshold, experiment types and the "
+                                           "optional ipsilateral/contralateral analysis."),
+                ("03", "Run", "Tables, a summary and figures are saved in the output folder. "
+                              "Open run reopens an earlier analysis.")):
+            tile = QFrame()
+            tile.setObjectName("stepTile")
+            t = QVBoxLayout(tile)
+            t.setContentsMargins(18, 16, 18, 18)
+            t.setSpacing(6)
+            n = QLabel(number)
+            n.setObjectName("stepNumber")
+            h = QLabel(head)
+            h.setObjectName("stepHead")
+            b = QLabel(body)
+            b.setObjectName("stepText")
+            b.setWordWrap(True)
+            t.addWidget(n)
+            t.addWidget(h)
+            t.addWidget(b)
+            t.addStretch()
+            tiles.addWidget(tile, 1)
+        col.addLayout(tiles)
+        col.addSpacing(12)
+        notice = QFrame()
+        notice.setObjectName("notice")
+        nl = QHBoxLayout(notice)
+        nl.setContentsMargins(16, 12, 16, 12)
+        note = QLabel("<b>First run with new regions:</b> their experiments are downloaded from "
+                      "the Allen Institute (about 4 s per experiment, so several minutes for a "
+                      "large region; internet needed). They are kept in the local cache, so "
+                      "later runs with the same regions start in seconds. The Run card shows "
+                      "how many experiments still have to be downloaded.")
+        note.setWordWrap(True)
+        nl.addWidget(note)
+        col.addWidget(notice)
+        grid.addWidget(content, 0, 0)
+
+
 class MainWindow(QMainWindow):
     def __init__(self, cfg: Config = None):
         super().__init__()
@@ -47,71 +179,153 @@ class MainWindow(QMainWindow):
         self.figure_files = []
         self.figure_windows = []
         self._pending = None
+        self._announce = False
 
-        self._menus()
-        splitter = QSplitter()
-        splitter.addWidget(self._controls())
-        splitter.addWidget(self._results())
-        splitter.setStretchFactor(1, 1)
-        splitter.setSizes([470, 890])
-        self.setCentralWidget(splitter)
-        self.resize(1360, 880)
+        central = QWidget()
+        root = QHBoxLayout(central)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        stage = self._stage()                  # built first: the rail refers to its pages
+        root.addWidget(self._rail())
+        self.setup_column = self._controls()
+        root.addWidget(self.setup_column)
+        root.addWidget(stage, 1)
+        self.setCentralWidget(central)
+        self.toast = Toast(central)
+        self.resize(1500, 920)
         self._set_busy(True)
         self._start(tasks.Task(tasks.open_session, self.cfg), self._session_ready)
 
-    def _menus(self):
-        file_menu = self.menuBar().addMenu("&File")
-        for text, slot, key in (("Open run…", self._open_run, QKeySequence.Open),
-                                ("Load settings…", self._load_settings, None),
-                                ("Save settings…", self._save_settings, QKeySequence.Save),
-                                (None, None, None),
-                                ("Open output folder", self._open_folder, None),
-                                (None, None, None),
-                                ("Quit", self.close, QKeySequence.Quit)):
-            if text is None:
-                file_menu.addSeparator()
-                continue
-            action = QAction(text, self)
-            action.triggered.connect(slot)
+    # ---- layout -----------------------------------------------------------------------
+
+    def _rail(self):
+        rail = QFrame()
+        rail.setObjectName("rail")
+        rail.setFixedWidth(80)
+        col = QVBoxLayout(rail)
+        col.setContentsMargins(8, 14, 8, 14)
+        col.setSpacing(6)
+        logo = QLabel()
+        logo.setPixmap(QIcon(str(theme.ASSETS / "logo.svg")).pixmap(QSize(42, 42)))
+        logo.setAlignment(Qt.AlignHCenter)
+        logo.setToolTip(f"{APP_NAME} {__version__}")
+        col.addWidget(logo)
+        col.addSpacing(14)
+
+        def rail_button(text, name, tip, checkable=True):
+            button = QToolButton()
+            button.setText(text)
+            button.setIcon(theme.icon(name, theme.COLORS["muted"], size=22))
+            button.setIconSize(QSize(22, 22))
+            button.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+            button.setCheckable(checkable)
+            button.setToolTip(tip)
+            button.setCursor(Qt.PointingHandCursor)
+            button.setFixedSize(64, 58)
+            return button
+
+        self.setup_toggle = rail_button("Setup", "setup", "Show or hide the setup column")
+        self.setup_toggle.setChecked(True)
+        self.setup_toggle.toggled.connect(
+            lambda on: slide(self.setup_column, on, SETUP_WIDTH))
+        col.addWidget(self.setup_toggle, 0, Qt.AlignHCenter)
+        line = QFrame()
+        line.setFixedHeight(1)
+        line.setStyleSheet(f"background: {theme.COLORS['border']};")
+        col.addWidget(line)
+        self.nav = QButtonGroup(self)
+        self.nav.setExclusive(True)
+        for i, (text, name) in enumerate(zip(PAGES, ("summary", "figures", "tables", "log"))):
+            button = rail_button(text, name, f"Show the {text.lower()}")
+            self.nav.addButton(button, i)
+            col.addWidget(button, 0, Qt.AlignHCenter)
+        self.nav.button(0).setChecked(True)
+        self.nav.idClicked.connect(self.tabs.setCurrentIndex)
+        self.tabs.changed.connect(lambda i: self.nav.button(i).setChecked(True))
+        col.addStretch()
+
+        def action(text, slot, key=None):
+            act = QAction(text, self)
+            act.triggered.connect(slot)
             if key is not None:
-                action.setShortcut(key)
-            file_menu.addAction(action)
-        help_menu = self.menuBar().addMenu("&Help")
-        about = QAction("Methods and usage", self)
-        about.triggered.connect(lambda: AboutDialog(self).exec())
-        help_menu.addAction(about)
+                act.setShortcut(key)
+            self.addAction(act)            # shortcuts work without a menu bar
+            return act
+
+        open_run = rail_button("Open run", "open", "Open the results of an earlier run "
+                                                   "(Ctrl+O)", checkable=False)
+        open_run.clicked.connect(self._open_run)
+        action("Open run", self._open_run, QKeySequence.Open)
+        settings = rail_button("Settings", "settings", "Load or save settings", False)
+        menu = QMenu(settings)
+        menu.addAction(action("Load settings…", self._load_settings))
+        menu.addAction(action("Save settings…", self._save_settings, QKeySequence.Save))
+        menu.addSeparator()
+        menu.addAction(action("Open output folder", self._open_folder))
+        settings.setMenu(menu)
+        settings.setPopupMode(QToolButton.InstantPopup)
+        help_button = rail_button("Help", "help", "Methods and usage", False)
+        help_button.clicked.connect(lambda: AboutDialog(self).exec())
+        action("Quit", self.close, QKeySequence.Quit)
+        action("Run analysis", self._run, QKeySequence("Ctrl+R"))
+        for button in (open_run, settings, help_button):
+            col.addWidget(button, 0, Qt.AlignHCenter)
+        return rail
 
     def _controls(self):
+        column = QFrame()
+        column.setObjectName("setup")
+        column.setFixedWidth(SETUP_WIDTH)
+        outer = QVBoxLayout(column)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        head = QVBoxLayout()
+        head.setContentsMargins(20, 20, 20, 8)
+        head.setSpacing(2)
+        title = QLabel("New analysis")
+        title.setObjectName("setupTitle")
+        subtitle = QLabel("Choose regions, set the analysis, run.")
+        subtitle.setObjectName("setupSubtitle")
+        head.addWidget(title)
+        head.addWidget(subtitle)
+        outer.addLayout(head)
+
         panel = QWidget()
+        panel.setObjectName("setupInner")
         layout = QVBoxLayout(panel)
+        layout.setContentsMargins(14, 8, 10, 8)
+        layout.setSpacing(12)
 
         # 1. regions
-        regions_box = QGroupBox("1. Regions")
-        r = QVBoxLayout(regions_box)
+        regions_card, r = card("Regions", 1, "double-click to add")
         self.browser = RegionBrowser()
         self.browser.chosen.connect(self._add_region)
-        r.addWidget(self.browser, 2)
-        self.sources = RegionList("Source regions (injected)")
+        r.addWidget(self.browser, 1)
+        r.addWidget(section("Sources (injected)"))
+        self.sources = RegionList("Sources")
         self.sources.changed.connect(self._validate_regions)
         r.addWidget(self.sources)
         self.same_targets = QCheckBox("Targets = sources")
         self.same_targets.setChecked(True)
+        self.same_targets.setToolTip("Switch off to choose different target regions")
         self.same_targets.toggled.connect(self._targets_toggled)
         r.addWidget(self.same_targets)
-        self.targets = RegionList("Target regions")
-        self.targets.setEnabled(False)
+        self.targets_label = section("Targets")
+        r.addWidget(self.targets_label)
+        self.targets = RegionList("Targets")
         self.targets.changed.connect(self._validate_regions)
         r.addWidget(self.targets)
-        self.region_status = QLabel("")
-        self.region_status.setWordWrap(True)
-        self.region_status.setTextFormat(Qt.RichText)
-        self._region_error = ""
-        r.addWidget(self.region_status)
-        layout.addWidget(regions_box)
+        self.targets.setVisible(False)
+        self.targets_label.setVisible(False)
+        layout.addWidget(regions_card, 1)
 
         # 2. analysis
-        analysis_box = QGroupBox("2. Analysis")
-        form = QFormLayout(analysis_box)
+        analysis_card, a = card("Analysis", 2)
+        form = QFormLayout()
+        form.setHorizontalSpacing(14)
+        form.setVerticalSpacing(10)
+        form.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.threshold = QDoubleSpinBox()
         self.threshold.setRange(0.50, 1.00)
         self.threshold.setSingleStep(0.01)
@@ -121,34 +335,44 @@ class MainWindow(QMainWindow):
                                   "(default 0.95). Regions that no experiment reaches can get "
                                   "their own threshold after loading.")
         form.addRow("Injection QC threshold", self.threshold)
+        self.run_name = QLineEdit()
+        self.run_name.setPlaceholderText("default: region names")
+        self.run_name.setToolTip("Name of the results folder inside the output folder")
+        form.addRow("Run name", self.run_name)
+        a.addLayout(form)
+        a.addSpacing(4)
+        a.addWidget(section("Experiments"))
         self.target_defined = QCheckBox("Include target-defined experiments")
         self.target_defined.setToolTip(
             "Target-defined experiments (Ai75 mice, retrograde CAV2-Cre injected in a target)\n"
             "label only the source neurons that project to that target, so they do not\n"
             "represent the whole output of the source region. Excluded by default.")
         self.target_defined.toggled.connect(self._experiment_types_changed)
-        form.addRow(self.target_defined)
+        a.addWidget(self.target_defined)
         self.sypegfp = QCheckBox("Include SypEGFP experiments")
         self.sypegfp.setToolTip(
             "SypEGFP experiments label synaptic terminals instead of whole axons, so their\n"
             "values measure something slightly different. Excluded by default.")
         self.sypegfp.toggled.connect(self._experiment_types_changed)
-        form.addRow(self.sypegfp)
+        a.addWidget(self.sypegfp)
+        a.addSpacing(4)
+        a.addWidget(section("Extra analysis"))
         self.ipsi_contra = QCheckBox("Ipsilateral / contralateral analysis")
         self.ipsi_contra.setToolTip(
             "Also measure each projection in the injected and in the other hemisphere\n"
             "(contra/ipsi ratio, laterality index, Fig12 and Fig13). The injected hemisphere\n"
             "is the one holding most of the injection.")
-        form.addRow(self.ipsi_contra)
-        self.run_name = QLineEdit()
-        self.run_name.setPlaceholderText("default: region names")
-        self.run_name.setToolTip("Name of the results folder inside the output folder")
-        form.addRow("Run name", self.run_name)
+        a.addWidget(self.ipsi_contra)
 
-        self.advanced = QGroupBox("Advanced")
-        self.advanced.setCheckable(True)
-        self.advanced.setChecked(False)
-        adv = QFormLayout(self.advanced)
+        self.advanced = flat_button("Advanced settings", checkable=True,
+                                    icon_name="sliders")
+        self.advanced.setStyleSheet("text-align: left;")
+        a.addWidget(self.advanced)
+        self.advanced_box = QWidget()
+        adv = QFormLayout(self.advanced_box)
+        adv.setContentsMargins(0, 0, 0, 0)
+        adv.setHorizontalSpacing(14)
+        adv.setVerticalSpacing(10)
         self.low_n = QSpinBox()
         self.low_n.setRange(1, 100)
         self.low_n.setValue(self.cfg.low_n)
@@ -166,39 +390,80 @@ class MainWindow(QMainWindow):
         adv.addRow("Max injection in target", self.spill)
         out_row = QHBoxLayout()
         self.output_dir = QLineEdit(str(self.cfg.output_dir))
-        browse = QPushButton("…")
-        browse.setFixedWidth(32)
+        browse = QPushButton()
+        browse.setIcon(theme.icon("folder"))
+        browse.setFixedWidth(38)
+        browse.setToolTip("Choose the output folder")
         browse.clicked.connect(self._choose_output_dir)
         out_row.addWidget(self.output_dir, 1)
         out_row.addWidget(browse)
         adv.addRow("Output folder", out_row)
+        a.addWidget(self.advanced_box)
         self.advanced.toggled.connect(self._advanced_toggled)
         self._advanced_toggled(False)
-        form.addRow(self.advanced)
-        layout.addWidget(analysis_box)
-
-        layout.addStretch()
+        layout.addWidget(analysis_card)
 
         scroll = QScrollArea()
+        scroll.setObjectName("setupScroll")
         scroll.setWidget(panel)
         scroll.setWidgetResizable(True)
-        scroll.setMinimumWidth(420)
-        container = QWidget()
-        outer = QVBoxLayout(container)
-        outer.setContentsMargins(0, 0, 0, 0)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.viewport().setObjectName("setupInner")
         outer.addWidget(scroll, 1)
+
+        # 3. run (always visible)
+        run_card, rc = card("Run", 3)
+        self.region_status = QLabel("Add at least one source region.")
+        self.region_status.setWordWrap(True)
+        self.region_status.setTextFormat(Qt.RichText)
+        self._region_error = ""
+        rc.addWidget(self.region_status)
+        progress_row = QHBoxLayout()
+        progress_row.setSpacing(10)
+        self.spinner = Spinner()
+        progress_row.addWidget(self.spinner)
+        self.status = QLabel("Loading the atlas structure ontology…")
+        self.status.setObjectName("statusText")
+        self.status.setWordWrap(True)
+        progress_row.addWidget(self.status, 1)
+        self.percent = QLabel("")
+        self.percent.setObjectName("percent")
+        progress_row.addWidget(self.percent)
+        rc.addLayout(progress_row)
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setTextVisible(False)
+        rc.addWidget(self.progress_bar)
+        buttons = QHBoxLayout()
+        buttons.setSpacing(8)
         self.run_button = QPushButton("Run analysis")
-        self.run_button.setStyleSheet("font-weight: bold; padding: 8px;")
+        self.run_button.setObjectName("primary")
+        self.run_button.setIcon(theme.icon("play", theme.COLORS["accent_text"],
+                                           theme.COLORS["accent_text"]))
+        self.run_button.setIconSize(QSize(16, 16))
+        self.run_button.setCursor(Qt.PointingHandCursor)
         self.run_button.setToolTip("Load the experiments (downloading new ones once), run "
-                                   "injection QC, strength and rank, save tables and figures")
+                                   "injection QC, strength and rank, save tables and figures "
+                                   "(Ctrl+R)")
         self.run_button.clicked.connect(self._run)
-        outer.addWidget(self.run_button)
-        return container
+        glow(self.run_button, blur=34, alpha=90, dy=8)
+        buttons.addWidget(self.run_button, 1)
+        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button.setObjectName("danger")
+        self.cancel_button.clicked.connect(self._cancel)
+        buttons.addWidget(self.cancel_button)
+        rc.addLayout(buttons)
+        run_wrap = QVBoxLayout()
+        run_wrap.setContentsMargins(14, 6, 10, 14)
+        run_wrap.addWidget(run_card)
+        outer.addLayout(run_wrap)
+        return column
 
     def _figure_options(self):
-        box = QGroupBox("Figure options")
-        grid = QHBoxLayout(box)
-        left, middle, right = QFormLayout(), QFormLayout(), QVBoxLayout()
+        panel, box = card("Figure options")
+        panel.setFixedWidth(OPTIONS_WIDTH)
+        form = QFormLayout()
+        form.setVerticalSpacing(10)
         scale_row = QHBoxLayout()
         self.log_scale = QRadioButton("log")
         self.linear_scale = QRadioButton("linear")
@@ -208,130 +473,205 @@ class MainWindow(QMainWindow):
         group.addButton(self.linear_scale)
         scale_row.addWidget(self.log_scale)
         scale_row.addWidget(self.linear_scale)
-        left.addRow("Strength scale", scale_row)
+        scale_row.addStretch()
+        form.addRow("Strength scale", scale_row)
         self.top_n = QSpinBox()
         self.top_n.setRange(5, 100)
         self.top_n.setValue(25)
         self.top_n.setToolTip("Fig7: number of strongest brain-wide targets per source")
-        left.addRow("Target profile: top", self.top_n)
+        form.addRow("Target profile: top", self.top_n)
         self.top_connections = QSpinBox()
         self.top_connections.setRange(5, 500)
         self.top_connections.setValue(30)
         self.top_connections.setToolTip("Fig11: number of connections listed")
-        left.addRow("Strongest connections: top", self.top_connections)
+        form.addRow("Strongest connections", self.top_connections)
+        box.addLayout(form)
+        box.addWidget(section("Network (Fig6)"))
+        net = QFormLayout()
+        net.setVerticalSpacing(10)
         self.layout_choice = QComboBox()
         self.layout_choice.addItems(["spring", "circular"])
         self.layout_choice.setToolTip("Fig6 layout (positions are not anatomical)")
-        middle.addRow("Network: layout", self.layout_choice)
+        net.addRow("Layout", self.layout_choice)
         self.min_n = QSpinBox()
         self.min_n.setRange(1, 50)
         self.min_n.setValue(1)
         self.min_n.setToolTip("Fig6: draw only connections with at least this many experiments")
-        middle.addRow("Network: minimum n", self.min_n)
+        net.addRow("Minimum n", self.min_n)
         self.network_top = QSpinBox()
         self.network_top.setRange(0, 500)
         self.network_top.setSpecialValueText("all")
         self.network_top.setToolTip("Fig6: draw only the N strongest connections")
-        middle.addRow("Network: strongest only", self.network_top)
+        net.addRow("Strongest only", self.network_top)
+        box.addLayout(net)
+        box.addWidget(section("Content"))
         self.include_self = QCheckBox("Include self connections")
         self.include_self.setToolTip("Also plot source = target in Fig2 and Fig5")
-        right.addWidget(self.include_self)
+        box.addWidget(self.include_self)
         self.per_region = QCheckBox("One set per source region")
         self.per_region.setToolTip("All figures except the matrices (4, 10), saved in "
                                    "figures/by_region/<region>/; choose with 'Figures for'.")
-        right.addWidget(self.per_region)
+        box.addWidget(self.per_region)
+        box.addStretch()
         self.update_figures_button = QPushButton("Redraw figures")
+        self.update_figures_button.setObjectName("secondary")
+        self.update_figures_button.setIcon(theme.icon("redraw", theme.COLORS["accent"]))
         self.update_figures_button.setToolTip("Draw the figures again with these options "
                                               "(no data reloaded)")
         self.update_figures_button.clicked.connect(self._make_figures)
-        right.addWidget(self.update_figures_button)
-        right.addStretch()
-        grid.addLayout(left)
-        grid.addLayout(middle)
-        grid.addLayout(right)
-        return box
+        box.addWidget(self.update_figures_button)
+        return panel
 
-    def _results(self):
-        container = QWidget()
-        outer = QVBoxLayout(container)
-        outer.setContentsMargins(0, 0, 0, 0)
-        self.tabs = QTabWidget()
+    def _run_header(self):
+        header = QWidget()
+        col = QVBoxLayout(header)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(4)
+        top = QHBoxLayout()
+        titles = QVBoxLayout()
+        titles.setSpacing(2)
+        eyebrow = section("Run")
+        self.run_title = QLabel("")
+        self.run_title.setObjectName("runTitle")
+        self.run_meta = QLabel("")
+        self.run_meta.setObjectName("runMeta")
+        titles.addWidget(eyebrow)
+        titles.addWidget(self.run_title)
+        titles.addWidget(self.run_meta)
+        top.addLayout(titles, 1)
+        folder = QPushButton("Open folder")
+        folder.setIcon(theme.icon("folder"))
+        folder.setToolTip("Open the run folder")
+        folder.clicked.connect(self._open_folder)
+        top.addWidget(folder, 0, Qt.AlignBottom)
+        col.addLayout(top)
+        col.addSpacing(10)
+        kpis = QHBoxLayout()
+        kpis.setSpacing(12)
+        self.stat_sources = Kpi("Source regions")
+        self.stat_targets = Kpi("Target regions")
+        self.stat_experiments = Kpi("Experiments accepted")
+        self.stat_connections = Kpi("Connections")
+        self.stat_qc = Kpi("Injection QC")
+        for chip in (self.stat_sources, self.stat_targets, self.stat_experiments,
+                     self.stat_connections, self.stat_qc):
+            kpis.addWidget(chip, 1)
+        col.addLayout(kpis)
+        header.setVisible(False)
+        return header
+
+    def _stage(self):
+        stage = QWidget()
+        stage.setObjectName("stage")
+        outer = QVBoxLayout(stage)
+        outer.setContentsMargins(26, 22, 26, 22)
+        outer.setSpacing(16)
+        self.stats_row = self._run_header()
+        outer.addWidget(self.stats_row)
+        self.tabs = Stage()
         outer.addWidget(self.tabs, 1)
 
-        progress_row = QHBoxLayout()
-        self.progress_bar = QProgressBar()
-        self.progress_bar.setTextVisible(True)
-        self.cancel_button = QPushButton("Cancel")
-        self.cancel_button.setEnabled(False)
-        self.cancel_button.clicked.connect(self._cancel)
-        progress_row.addWidget(self.progress_bar, 1)
-        progress_row.addWidget(self.cancel_button)
-        outer.addLayout(progress_row)
-        self.status = QLabel("Loading the atlas structure ontology…")
-        self.status.setWordWrap(True)
-        outer.addWidget(self.status)
-
+        self.summary_pages = QStackedWidget()
+        self.welcome = Welcome()
+        self.summary_pages.addWidget(self.welcome)
         self.summary_view = QTextBrowser()
         self.summary_view.setOpenExternalLinks(False)
-        self.summary_view.setHtml(
-            "<h3>No results yet</h3><p>1. Choose source (and target) regions on the left.<br>"
-            "2. Press <b>Run analysis</b>.<br>Or open an earlier run with "
-            "<b>File → Open run</b>.</p>"
-            "<p><b>First run with new regions:</b> the experiments of those regions are "
-            "downloaded from the Allen Institute (about 4 s per experiment, so several "
-            "minutes for a large region; internet needed). They are kept in the local "
-            "cache, so later runs with the same regions start in seconds. The line under "
-            "the region lists shows how many experiments still have to be downloaded.</p>")
-        self.tabs.addTab(self.summary_view, "Summary")
+        self.summary_pages.addWidget(self.summary_view)
+        self.tabs.addTab(self.summary_pages, "Summary")
 
-        figure_tab = QWidget()
-        fl = QVBoxLayout(figure_tab)
-        fl.addWidget(self._figure_options())
-        top_row = QHBoxLayout()
-        top_row.addWidget(QLabel("Figures for"))
+        figure_tab = QFrame()
+        figure_tab.setProperty("card", True)
+        fl = QHBoxLayout(figure_tab)
+        fl.setContentsMargins(0, 0, 0, 0)
+        fl.setSpacing(0)
+        side = QWidget()
+        side.setFixedWidth(212)
+        sl = QVBoxLayout(side)
+        sl.setContentsMargins(12, 14, 0, 0)
+        sl.setSpacing(8)
+        sl.addWidget(section("Figures for"))
         self.set_choice = QComboBox()
-        self.set_choice.setMinimumWidth(130)
         self.set_choice.currentTextChanged.connect(self._show_set)
-        top_row.addWidget(self.set_choice)
-        self.figure_choice = QComboBox()
+        sl.addWidget(self.set_choice)
+        self.figure_choice = FigureList()
         self.figure_choice.currentIndexChanged.connect(self._show_figure)
-        top_row.addWidget(self.figure_choice, 1)
-        window_button = QPushButton("Open in new window")
-        window_button.clicked.connect(self._open_figure_window)
-        top_row.addWidget(window_button)
-        folder_button = QPushButton("Open figure folder")
-        folder_button.clicked.connect(self._open_figure_folder)
-        top_row.addWidget(folder_button)
-        fl.addLayout(top_row)
+        sl.addWidget(self.figure_choice, 1)
+        fl.addWidget(side)
+
+        main = QWidget()
+        ml = QVBoxLayout(main)
+        ml.setContentsMargins(16, 12, 16, 16)
+        ml.setSpacing(10)
+        toolbar = QHBoxLayout()
+        toolbar.setSpacing(4)
+        self.figure_title = QLabel("No figures yet")
+        self.figure_title.setObjectName("cardTitle")
+        toolbar.addWidget(self.figure_title)
+        toolbar.addStretch()
         self.figure_view = ImageView()
-        fl.addWidget(ZoomBar(self.figure_view))
-        fl.addWidget(self.figure_view, 1)
+        toolbar.addWidget(ZoomBar(self.figure_view))
+        toolbar.addSpacing(8)
+        window_button = flat_button("New window", "Open this figure in its own window",
+                                    "window")
+        window_button.clicked.connect(self._open_figure_window)
+        folder_button = flat_button("Files", "Open the folder with the figure files "
+                                             "(PNG, SVG, PDF)", "folder")
+        folder_button.clicked.connect(self._open_figure_folder)
+        self.options_toggle = flat_button("Options", "Figure options", "sliders",
+                                          checkable=True)
+        for b in (window_button, folder_button, self.options_toggle):
+            toolbar.addWidget(b)
+        ml.addLayout(toolbar)
+        view_row = QHBoxLayout()
+        view_row.setSpacing(14)
+        view_row.addWidget(self.figure_view, 1)
+        self.options_panel = self._figure_options()
+        self.options_panel.setVisible(False)
+        self.options_toggle.toggled.connect(
+            lambda on: slide(self.options_panel, on, OPTIONS_WIDTH))
+        view_row.addWidget(self.options_panel)
+        ml.addLayout(view_row, 1)
+        fl.addWidget(main, 1)
         self.tabs.addTab(figure_tab, "Figures")
 
-        table_tab = QWidget()
+        table_tab = QFrame()
+        table_tab.setProperty("card", True)
         tl = QVBoxLayout(table_tab)
+        tl.setContentsMargins(16, 14, 16, 14)
+        tl.setSpacing(10)
         table_row = QHBoxLayout()
         self.table_choice = QComboBox()
         self.table_choice.currentIndexChanged.connect(lambda _: self._show_table())
         table_row.addWidget(self.table_choice, 1)
         csv_button = QPushButton("Open CSV")
+        csv_button.setIcon(theme.icon("download"))
         csv_button.setToolTip("Open this table in the default program (e.g. Excel)")
         csv_button.clicked.connect(self._open_csv)
         table_row.addWidget(csv_button)
         tl.addLayout(table_row)
         self.table_view = QTableView()
         self.table_view.setSortingEnabled(True)
+        self.table_view.setAlternatingRowColors(True)
+        self.table_view.setShowGrid(False)
+        self.table_view.verticalHeader().setVisible(False)
+        self.table_view.verticalHeader().setDefaultSectionSize(30)
         tl.addWidget(self.table_view, 1)
-        hint = QLabel("Click a column header to sort. Orange rows: fewer valid experiments "
+        hint = QLabel("Click a column header to sort. Amber rows: fewer valid experiments "
                       "than the low-n flag (exploratory).")
-        hint.setStyleSheet("color: #666666;")
+        hint.setObjectName("hint")
         tl.addWidget(hint)
         self.tabs.addTab(table_tab, "Tables")
 
         self.log_view = QPlainTextEdit()
+        self.log_view.setObjectName("log")
         self.log_view.setReadOnly(True)
         self.tabs.addTab(self.log_view, "Log")
-        return container
+        return stage
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self.toast.isVisible():
+            self.toast._place()
 
     def log(self, text):
         self.log_view.appendPlainText(text)
@@ -340,8 +680,15 @@ class MainWindow(QMainWindow):
         for w in (self.run_button, self.update_figures_button):
             w.setEnabled(not busy)
         self.cancel_button.setEnabled(busy)
+        self.cancel_button.setVisible(busy)
+        self.progress_bar.setVisible(busy)
+        self.percent.setVisible(busy)
         self.run_button.setText("Working…" if busy else "Run analysis")
-        if not busy:
+        if busy:
+            self.spinner.start()
+        else:
+            self.spinner.stop()
+            self.percent.setText("")
             self.progress_bar.setRange(0, 100)
             self.progress_bar.setValue(0)
             self.progress_bar.setFormat("")
@@ -372,6 +719,7 @@ class MainWindow(QMainWindow):
     def _progress(self, done, total, downloaded, to_download):
         self.progress_bar.setRange(0, max(total, 1))
         self.progress_bar.setValue(done)
+        self.percent.setText(f"{100 * done / max(total, 1):.0f}%")
         if to_download == tasks.FIGURES:
             self.progress_bar.setFormat("%v of %m figure sets")
             self.status.setText(f"Drawing figures: set {min(done + 1, total)} of {total} "
@@ -427,7 +775,8 @@ class MainWindow(QMainWindow):
             self.sources.add(spec)
 
     def _targets_toggled(self, same):
-        self.targets.setEnabled(not same)
+        self.targets.setVisible(not same)
+        self.targets_label.setVisible(not same)
         if not same and not self.targets.specs():
             self.targets.set_specs(self.sources.specs())
         self._validate_regions()
@@ -442,7 +791,7 @@ class MainWindow(QMainWindow):
             return False
         sources, targets = self._region_specs()
         if not sources:
-            self.region_status.setText("")
+            self.region_status.setText("Add at least one source region.")
             return False
         if targets is not None and not targets:
             self._region_message("Add target regions or tick 'Targets = sources'.", False)
@@ -476,17 +825,22 @@ class MainWindow(QMainWindow):
 
     def _region_message(self, text, ok, note=None):
         self._region_error = "" if ok else text
-        colour = "#2b7a2b" if ok else "#b00020"
-        html = f'<span style="color:{colour}">{"✓" if ok else "✗"} {text}</span>'
+        c = theme.COLORS
+        html = (f'<span style="color:{c["success"] if ok else c["danger"]}; font-weight:600">'
+                f'{"✓" if ok else "✗"} {text}</span>')
         if note:
             note_text, download = note
-            html += (f'<br><span style="color:{"#b35900" if download else "#666666"}">'
-                     f'{note_text}</span>')
+            if download:
+                html += (f'<table width="100%" cellpadding="6" style="margin-top:6px">'
+                         f'<tr><td style="background:{c["warning_soft"]}; '
+                         f'color:{c["warning"]}">{note_text}</td></tr></table>')
+            else:
+                html += f'<br><span style="color:{c["text2"]}">{note_text}</span>'
         self.region_status.setText(html)
 
     def _advanced_toggled(self, on):
-        for w in self.advanced.findChildren(QWidget):
-            w.setVisible(on)
+        self.advanced_box.setVisible(on)
+        self.advanced.setText("Hide advanced settings" if on else "Advanced settings")
 
     def _choose_output_dir(self):
         folder = QFileDialog.getExistingDirectory(self, "Output folder", self.output_dir.text())
@@ -617,6 +971,7 @@ class MainWindow(QMainWindow):
                 self.log(f"{row['region']}: no experiment reaches {cfg.qc_threshold}; "
                          "threshold kept, no data for this region")
         self.progress_bar.setRange(0, 0)
+        self.percent.setText("")
         self.status.setText("Running injection QC, strength, rank and atlas sections…")
         self._start(tasks.Task(tasks.analyse_and_save, loaded, cfg, thresholds,
                                self._pending["name"]), self._run_finished)
@@ -630,7 +985,9 @@ class MainWindow(QMainWindow):
         self.tables = figures.load_run(self.run_dir)
         self.status.setText(f"Results in {self.run_dir}")
         self.setWindowTitle(f"{APP_NAME} - {self.run_dir.name}")
-        self.summary_view.setHtml(report.summary_html(self.tables, self.run_dir))
+        self._update_stats()
+        self.summary_view.setHtml(report.summary_html(self.tables, self.run_dir, dark=True))
+        self.summary_pages.setCurrentWidget(self.summary_view)
         self.table_choice.blockSignals(True)
         self.table_choice.clear()
         for key, label in TABLE_NAMES.items():
@@ -641,6 +998,29 @@ class MainWindow(QMainWindow):
         self._show_table()
         self._set_figure_sets(figure_sets or {})
         self.tabs.setCurrentWidget(self.summary_view)
+
+    def _update_stats(self):
+        meta, tables = self.tables["metadata"], self.tables
+        sources, targets = list(meta.get("sources", [])), list(meta.get("targets", []))
+        self.run_title.setText(self.run_dir.name)
+        self.run_title.setToolTip(str(self.run_dir))
+        shown = ", ".join(sources[:6]) + (" …" if len(sources) > 6 else "")
+        self.run_meta.setText(f"Sources {shown}   ·   {self.run_dir.parent}")
+        self.stat_sources.set(len(sources), ", ".join(sources))
+        self.stat_targets.set(len(targets), ", ".join(targets))
+        qc = tables.get("experiment_qc")
+        if qc is not None and "accepted" in qc:
+            accepted = qc["accepted"].astype(str).str.lower().eq("true")
+            self.stat_experiments.set(f"{int(accepted.sum())} / {len(qc)}",
+                                      "Experiments that passed injection QC / considered")
+        self.stat_connections.set(len(sources) * len(targets))
+        thresholds = meta.get("qc_thresholds") or {}
+        values = sorted(set(thresholds.values())) if isinstance(thresholds, dict) else []
+        default = meta.get("spec", {}).get("qc_threshold", values[0] if values else "-")
+        self.stat_qc.set(default if len(values) <= 1 else f"{default}*",
+                         "" if len(values) <= 1 else "Region-specific thresholds: " +
+                         ", ".join(f"{k} {v}" for k, v in thresholds.items()))
+        self.stats_row.setVisible(True)
 
     def _open_run(self):
         if self._busy():
@@ -690,6 +1070,9 @@ class MainWindow(QMainWindow):
         self._set_figure_sets(sets)
         self.status.setText(f"Done. Results and figures saved in {self.run_dir}")
         self.tabs.setCurrentIndex(1)
+        n = sum(len(files) for files in sets.values())
+        self.toast.show_message("Analysis complete",
+                                f"{n} figures and the tables are in {self.run_dir.name}.")
 
     def _set_figure_sets(self, sets):
         self.figure_sets = sets
@@ -705,6 +1088,7 @@ class MainWindow(QMainWindow):
             self.figure_choice.clear()
             self.figure_files = []
             self.figure_view.load(None)
+            self.figure_title.setText("No figures yet")
 
     def _show_set(self, name):
         files = self.figure_sets.get(name)
@@ -714,8 +1098,7 @@ class MainWindow(QMainWindow):
         self.figure_files = files
         labels = [label for label, _ in files]
         self.figure_choice.blockSignals(True)
-        self.figure_choice.clear()
-        self.figure_choice.addItems(labels)
+        self.figure_choice.set_figures(files)
         self.figure_choice.blockSignals(False)
         self.figure_choice.setCurrentIndex(labels.index(previous) if previous in labels else 0)
         self._show_figure(self.figure_choice.currentIndex())
@@ -723,7 +1106,11 @@ class MainWindow(QMainWindow):
     def _show_figure(self, index):
         if not self.figure_files or index < 0:
             return
-        self.figure_view.load(self.figure_files[index][1])
+        label, path = self.figure_files[index]
+        region = self.set_choice.currentText()
+        self.figure_title.setText(label.split("  ", 1)[-1] + (
+            "" if region in ("", figures.ALL_REGIONS) else f"  ·  {region}"))
+        self.figure_view.load(path)
 
     def _open_figure_window(self):
         index = self.figure_choice.currentIndex()

@@ -63,7 +63,7 @@ versions as `environment-lock-win64.yml`.
 To build it yourself, run `packaging\build_exe.bat` from the Anaconda Prompt with the
 environment active (the program is written to `dist\TracerConnectivity`). On GitHub,
 the `windows-exe` workflow builds it on Windows and attaches the zip to the release each
-time a version tag such as `v2.3.0` is pushed.
+time a version tag such as `v2.4.0` is pushed.
 
 ## Desktop application
 
@@ -71,24 +71,32 @@ time a version tag such as `v2.3.0` is pushed.
 python run_gui.py            # or double-click start_gui.bat on Windows
 ```
 
+The navigation bar on the far left switches between *Setup* (shows or hides the setup
+column), *Summary*, *Figures*, *Tables* and *Log*; *Open run*, *Settings* and *Help* sit
+at its bottom. The setup column follows three numbered steps:
+
 1. **Regions.** Browse or search the atlas tree; the number next to each region is how
    many experiments have their primary injection there. Add regions as sources
-   (double-click) and, if different, as targets. To combine regions into one, select
-   them in a list and press *Group…*. The line under the lists reports overlapping or
-   invalid choices.
+   (double-click or *Add to sources*); they appear as chips. Switch off *Targets =
+   sources* to choose different targets. To combine regions into one, select their
+   chips and press *Group…*.
 2. **Analysis.** Set the injection QC threshold, choose whether to include target-defined
    and SypEGFP experiments (see Methods) and whether to add the ipsilateral/contralateral
-   analysis, and press **Run analysis**. The line under the region lists tells you how
-   many experiments still have to be downloaded and roughly how long it will take (first
-   run only, see above). If no
-   experiment of a source region reaches the threshold, the program shows that region's
-   injection fractions and lets you set a threshold for that region only. *Advanced*
-   holds the low-n flag, the maximum injection allowed in a target and the output folder.
-3. **Results.** *Summary*, *Figures* (with figure options; *Redraw figures* does not reload
-   data), *Tables* and *Log*.
+   analysis. *Advanced settings* holds the low-n flag, the maximum injection allowed in
+   a target and the output folder.
+3. **Run.** This card reports overlapping or invalid choices and how many experiments
+   still have to be downloaded (first run only, see above). Press **Run analysis**
+   (Ctrl+R); progress and *Cancel* appear here. If no experiment of a source region
+   reaches the threshold, the program shows that region's injection fractions and lets
+   you set a threshold for that region only.
 
-*File → Open run* reopens an earlier run with its settings; *File → Save/Load settings*
-stores a set of regions and parameters.
+After a run, the run name and its key numbers (regions, accepted experiments,
+connections, QC threshold) stay above the results. *Figures* shows thumbnails on the left
+and the selected figure on a dark canvas (wheel to zoom, double-click to fit); *Options*
+opens the figure settings, and *Redraw figures* does not reload data. *Open run*
+(Ctrl+O) reopens an earlier run with its settings; *Settings* loads or saves a set of
+regions and parameters. The interface uses the Inter and JetBrains Mono fonts, included
+with the program under the SIL Open Font License (`tracer_connectivity/gui/assets/fonts`).
 
 | Summary of a run | Figures tab |
 |---|---|
@@ -246,14 +254,14 @@ pytest; each run is repeated from its `run_parameters.json` and every table is c
 
 If you use Tracer Connectivity in your research, please cite the specific version used:
 
-Guglielmo, S. (2026). *Tracer Connectivity* (Version 2.3.0) [Computer software]. GitHub.
+Guglielmo, S. (2026). *Tracer Connectivity* (Version 2.4.0) [Computer software]. GitHub.
 https://github.com/StefanoGuglielmo/tracer-connectivity
 
 ```bibtex
 @software{guglielmo_tracer_connectivity,
   author  = {Guglielmo, Stefano},
   title   = {Tracer Connectivity},
-  version = {2.3.0},
+  version = {2.4.0},
   year    = {2026},
   url     = {https://github.com/StefanoGuglielmo/tracer-connectivity}
 }

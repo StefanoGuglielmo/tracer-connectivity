@@ -18,14 +18,39 @@ def _fmt(v, digits=3):
     return html.escape(str(v))
 
 
+# summary.html (saved in the run folder) uses the light palette; the desktop application
+# shows the same summary in its dark palette
+LIGHT = {"text": "#1b2330", "text2": "#5b6576", "accent": "#1f5fbf", "border": "#e1e6ee",
+         "row_alt": "#f7f9fc", "warn": "#c2571a", "warn_soft": "#fcefe6"}
+DARK = {"text": "#e9eef8", "text2": "#a3afc7", "accent": "#3ff0a8", "border": "#232f4a",
+        "row_alt": "#151e33", "warn": "#ffb547", "warn_soft": "#3a2c17"}
+_palette = LIGHT
+
+
+def _style(p):
+    return (f"<style>body{{font-family:'Inter','Segoe UI',sans-serif;font-size:10pt;"
+            f"color:{p['text']}}}"
+            f"h2{{font-size:16pt;font-weight:600;margin-bottom:2px}}"
+            f"h3{{font-size:11.5pt;color:{p['accent']};margin-top:18px;margin-bottom:6px}}"
+            f"td,th{{padding:5px 10px;text-align:left}}"
+            f"th{{background-color:{p['row_alt']};color:{p['text2']};font-weight:600;"
+            f"border-bottom:1px solid {p['border']}}}"
+            f"table{{border-collapse:collapse;margin-bottom:6px}}"
+            f".meta{{color:{p['text2']}}} .warn{{color:{p['warn']}}}</style>")
+
+
 def _table(frame, columns, headers, flag=None):
     rows = []
-    for _, r in frame.iterrows():
-        style = ' style="color:#b35900"' if flag is not None and bool(flag(r)) else ""
+    for i, (_, r) in enumerate(frame.iterrows()):
+        if flag is not None and bool(flag(r)):
+            style = (f' style="background-color:{_palette["warn_soft"]};'
+                     f'color:{_palette["warn"]}"')
+        else:
+            style = f' style="background-color:{_palette["row_alt"]}"' if i % 2 else ""
         cells = "".join(f"<td>{_fmt(r[c])}</td>" for c in columns)
         rows.append(f"<tr{style}>{cells}</tr>")
     head = "".join(f"<th>{html.escape(h)}</th>" for h in headers)
-    return f"<table><tr>{head}</tr>{''.join(rows)}</table>"
+    return f'<table cellspacing="0"><tr>{head}</tr>{"".join(rows)}</table>'
 
 
 def _bool(series):
@@ -50,16 +75,24 @@ def _experiment_note(meta, cfg):
     return note
 
 
-def summary_html(tables, run_dir=None):
+def summary_html(tables, run_dir=None, dark=False):
+    """HTML summary of a run; dark=True for the desktop application."""
+    global _palette
+    _palette = DARK if dark else LIGHT
+    try:
+        return _summary_html(tables, run_dir)
+    finally:
+        _palette = LIGHT
+
+
+def _summary_html(tables, run_dir):
     meta = tables["metadata"]
     cfg = meta.get("config", {})
     label = meta.get("value_label", "Normalized projection volume")
-    parts = ["<style>body{font-family:sans-serif;font-size:10pt} td,th{padding:2px 8px;"
-             "text-align:left} th{border-bottom:1px solid #999} h3{margin-bottom:4px}"
-             ".warn{color:#b35900}</style>"]
+    parts = [_style(_palette)]
     title = meta.get("name") or (Path(run_dir).name if run_dir else "run")
     parts.append(f"<h2>{html.escape(title)}</h2>")
-    parts.append(f"<p>Created {html.escape(meta.get('created', '?'))} · software "
+    parts.append(f"<p class='meta'>Created {html.escape(meta.get('created', '?'))} · software "
                  f"{html.escape(str(meta.get('software_version', '1.x')))}"
                  + (f"<br>Folder: {html.escape(str(run_dir))}" if run_dir else "") + "</p>")
 
