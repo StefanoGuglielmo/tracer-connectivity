@@ -235,9 +235,6 @@ docs/images/       screenshots and example figures for this README
 tools/compare_runs.py   compares the tables of two runs
 ```
 
-Another atlas can be added by subclassing `tracer_connectivity.atlas.base.Atlas` and
-registering it in `atlas/__init__.py`; `tests/synthetic_atlas.py` is a minimal example.
-
 ## Testing
 
 `python -m pytest` runs the tests on a synthetic atlas. To compare against saved runs
