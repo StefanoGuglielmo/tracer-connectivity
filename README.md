@@ -20,7 +20,7 @@ ipsilateral/contralateral option (data already in the local cache).*
 Requires [Anaconda or Miniconda](https://docs.conda.io/). AllenSDK 2.16.2 needs Python 3.10.
 
 ```
-git clone <repository URL>
+git clone https://github.com/StefanoGuglielmo/tracer-connectivity.git
 cd tracer-connectivity
 conda env create -f environment.yml
 conda activate allen_connectivity
