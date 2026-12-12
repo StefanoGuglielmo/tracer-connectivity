@@ -344,3 +344,55 @@ def test_run_manifest():
         with open(out / "strength_cells.csv", "a", encoding="utf-8") as handle:
             handle.write("edited\n")
         assert provenance.verify(out) == ["result file changed: strength_cells.csv"]
+
+
+def test_figure_style():
+    from tracer_connectivity.figures import customize as cz
+    from tracer_connectivity.figures.style import P, plt
+    assert cz.is_default(None) and cz.is_default({"global": {"cmap": "Blues"}})
+    style = cz.clean({"global": {"cmap": "viridis", "unknown": 1},
+                      "figures": {"Fig2": {"ymin": 0.5, "title": "", "bad": 3}}})
+    assert style["global"]["cmap"] == "viridis" and "unknown" not in style["global"]
+    assert style["figures"] == {"Fig2": {"ymin": 0.5}}
+    with cz.style_context(style):                      # palette set while drawing...
+        assert P.cmap == "viridis"
+    assert P.cmap == "Blues"                           # ...and restored afterwards
+
+    fig, ax = plt.subplots()
+    ax.scatter([1, 2, 3, 4], [0.1, 0.6, 0.9, 2.0])
+    warnings = cz.apply_overrides(fig, {"ymin": 0.5, "ymax": 1.0, "title": "T"})
+    assert ax.get_ylim() == (0.5, 1.0)
+    assert any("2 data point(s)" in w for w in warnings)  # points hidden are reported
+    plt.close(fig)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        session = _session(tmp)
+        _, out = _run(session, ["A", "B"], name="styled")
+        tables = figures.load_run(out)
+        logs = []
+        figures.render_all(tables, {"style": style}, out / "figures", log=logs.append)
+        assert not [m for m in logs if "FAILED" in m], logs
+        saved = cz.run_style(out / "figures")            # the style travels with the run
+        assert saved["global"]["cmap"] == "viridis" and saved["figures"]["Fig2"]["ymin"] == 0.5
+        figures.render_all(tables, {}, out / "figures", log=logs.append)
+        assert not (out / "figures" / cz.STYLE_FILE).exists()
+
+
+def test_customize_panel_starts_from_default_style():
+    """The panel's fields hold the default style before any run is opened, and editing one
+    field changes only that setting (regression: blank fields replaced the whole style)."""
+    pytest.importorskip("PySide6")
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    from tracer_connectivity.figures import customize as cz
+    from tracer_connectivity.gui.customize_panel import CustomizePanel
+    panel = CustomizePanel()
+    panel.set_figure("Fig1", "Fig1")
+    panel.f["title"].setText("QC")
+    assert cz.changed_settings(panel.style()) == {"figures": {"Fig1": {"title": "QC"}}}
+    panel.restore_defaults()
+    assert cz.is_default(panel.style())
+    panel.deleteLater()
+    app.processEvents()

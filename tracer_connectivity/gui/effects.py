@@ -10,14 +10,21 @@ from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen, QRadialGradie
 from PySide6.QtWidgets import (QFrame, QGraphicsDropShadowEffect, QGraphicsOpacityEffect,
                                QHBoxLayout, QLabel, QStackedWidget, QVBoxLayout, QWidget)
 
+from . import theme
 from .theme import COLORS
+
+
+def _alpha(colour, alpha):
+    colour = QColor(colour)
+    colour.setAlpha(max(0, min(255, int(alpha))))
+    return colour
 
 
 def glow(widget, color=None, blur=28, alpha=110, dy=6):
     """Soft coloured shadow under a widget."""
     effect = QGraphicsDropShadowEffect(widget)
     colour = QColor(color or COLORS["accent"])
-    colour.setAlpha(alpha)
+    colour.setAlpha(int(alpha * theme.GLOW))
     effect.setColor(colour)
     effect.setBlurRadius(blur)
     effect.setOffset(0, dy)
@@ -123,8 +130,8 @@ class Constellation(QWidget):
         painter.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
         halo = QRadialGradient(QPointF(w * 0.62, h * 0.45), max(w, h) * 0.6)
-        halo.setColorAt(0, QColor(76, 141, 255, 38))
-        halo.setColorAt(0.5, QColor(63, 240, 168, 14))
+        halo.setColorAt(0, _alpha(COLORS["accent2"], 38 * theme.GLOW))
+        halo.setColorAt(0.5, _alpha(COLORS["accent"], 14 * theme.GLOW))
         halo.setColorAt(1, QColor(0, 0, 0, 0))
         painter.fillRect(self.rect(), halo)
 
@@ -155,8 +162,8 @@ class Constellation(QWidget):
                 f = (self.t * 0.35 + offset) % 1.0
                 p = points[i] * (1 - f) + points[j] * f
                 dot = QRadialGradient(p, 9)
-                dot.setColorAt(0, QColor(63, 240, 168, 230))
-                dot.setColorAt(1, QColor(63, 240, 168, 0))
+                dot.setColorAt(0, _alpha(COLORS["accent"], 230))
+                dot.setColorAt(1, _alpha(COLORS["accent"], 0))
                 painter.setBrush(dot)
                 painter.drawEllipse(p, 9, 9)
 
@@ -166,7 +173,7 @@ class Constellation(QWidget):
             colour = QColor(green if hub else QColor(COLORS["text"]))
             halo = QRadialGradient(p, radius * 4)
             glow_colour = QColor(green if hub else blue)
-            glow_colour.setAlpha(int(70 + 60 * pulse) if hub else 40)
+            glow_colour.setAlpha(int((70 + 60 * pulse if hub else 40) * theme.GLOW))
             halo.setColorAt(0, glow_colour)
             halo.setColorAt(1, QColor(0, 0, 0, 0))
             painter.setPen(Qt.NoPen)

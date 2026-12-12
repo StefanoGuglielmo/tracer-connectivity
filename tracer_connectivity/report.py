@@ -20,10 +20,10 @@ def _fmt(v, digits=3):
 
 # summary.html (saved in the run folder) uses the light palette; the desktop application
 # shows the same summary in its dark palette
-LIGHT = {"text": "#1b2330", "text2": "#5b6576", "accent": "#1f5fbf", "border": "#e1e6ee",
-         "row_alt": "#f7f9fc", "warn": "#c2571a", "warn_soft": "#fcefe6"}
-DARK = {"text": "#e9eef8", "text2": "#a3afc7", "accent": "#3ff0a8", "border": "#232f4a",
-        "row_alt": "#151e33", "warn": "#ffb547", "warn_soft": "#3a2c17"}
+LIGHT = {"text": "#0f1c30", "text2": "#4a5770", "accent": "#1f4fb8", "border": "#e2e7ee",
+         "row_alt": "#f8fafc", "warn": "#b4620b", "warn_soft": "#fdf1e2"}
+DARK = {"text": "#ececee", "text2": "#a3a5ab", "accent": "#9db8ff", "border": "#2a2b30",
+        "row_alt": "#1b1c20", "warn": "#e0b25e", "warn_soft": "#322918"}
 _palette = LIGHT
 
 

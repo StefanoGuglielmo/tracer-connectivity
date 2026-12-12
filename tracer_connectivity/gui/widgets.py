@@ -14,7 +14,8 @@ from PySide6.QtWidgets import (
     QMessageBox, QPushButton, QTreeWidget, QTreeWidgetItem, QTreeWidgetItemIterator,
     QVBoxLayout, QWidget)
 
-from .theme import COLORS, icon
+from . import theme
+from .theme import COLORS
 
 
 def flat_button(text, tip=None, icon_name=None, checkable=False):
@@ -23,7 +24,7 @@ def flat_button(text, tip=None, icon_name=None, checkable=False):
     button.setCursor(Qt.PointingHandCursor)
     button.setCheckable(checkable)
     if icon_name:
-        button.setIcon(icon(icon_name))
+        theme.bind_icon(button, icon_name)
         button.setIconSize(QSize(16, 16))
     if tip:
         button.setToolTip(tip)
@@ -55,14 +56,18 @@ class ImageView(QGraphicsView):
         self.setDragMode(QGraphicsView.ScrollHandDrag)
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.setObjectName("lightbox")
-        self.setBackgroundBrush(QColor(COLORS["rail"]))
         self.setFrameShape(QGraphicsView.NoFrame)
-        shadow = QGraphicsDropShadowEffect()
-        shadow.setBlurRadius(46)
-        shadow.setOffset(0, 10)
-        shadow.setColor(QColor(0, 0, 0, 170))
-        self.item.setGraphicsEffect(shadow)       # the figure lies on the canvas like a slide
+        self.shadow = QGraphicsDropShadowEffect()
+        self.shadow.setBlurRadius(46)
+        self.shadow.setOffset(0, 10)
+        self.item.setGraphicsEffect(self.shadow)  # the figure lies on the canvas like a slide
         self.fitting = True
+        self._theme()
+        theme.on_change(self._theme)
+
+    def _theme(self):
+        self.setBackgroundBrush(QColor(COLORS["canvas"]))
+        self.shadow.setColor(QColor(0, 0, 0, theme.SHADOW_ALPHA))
 
     def load(self, path):
         self.item.setPixmap(QPixmap(str(path)) if path else QPixmap())
@@ -209,10 +214,12 @@ class RegionBrowser(QWidget):
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        self._catalogue = None
         self._mono = QFont("JetBrains Mono")
         self._mono.setPointSizeF(9)
         self.search = QLineEdit()
-        self.search.addAction(icon("search", COLORS["muted"]), QLineEdit.LeadingPosition)
+        theme.bind_icon(self.search.addAction(QIcon(), QLineEdit.LeadingPosition), "search",
+                        "muted")
         self.search.setPlaceholderText("Search regions by acronym or name")
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._filter)
@@ -242,13 +249,17 @@ class RegionBrowser(QWidget):
         row = QHBoxLayout()
         for text, to_targets in (("Add to sources", False), ("Add to targets", True)):
             button = QPushButton(text)
-            button.setIcon(icon("plus", COLORS["text2"]))
+            theme.bind_icon(button, "plus", "text2")
             button.setCursor(Qt.PointingHandCursor)
             button.clicked.connect(lambda _=False, t=to_targets: self._emit_selected(t))
             row.addWidget(button)
         layout.addLayout(row)
 
     def populate(self, catalogue):
+        if self._catalogue is None:
+            theme.on_change(lambda: self.populate(self._catalogue))
+        self._catalogue = catalogue
+        expanded = self._expanded()
         self.tree.clear()
         items = {}
         for row in catalogue.sort_values(["depth", "acronym"]).itertuples():
@@ -268,6 +279,19 @@ class RegionBrowser(QWidget):
         self.tree.sortItems(0, Qt.AscendingOrder)
         for i in range(self.tree.topLevelItemCount()):
             self.tree.topLevelItem(i).setExpanded(True)
+        if expanded:                    # redrawn for a new theme: keep the tree as it was
+            for item in items.values():
+                item.setExpanded(item.data(0, Qt.UserRole) in expanded)
+            self._filter(self.search.text())
+
+    def _expanded(self):
+        found = set()
+        iterator = QTreeWidgetItemIterator(self.tree)
+        while iterator.value():
+            if iterator.value().isExpanded():
+                found.add(iterator.value().data(0, Qt.UserRole))
+            iterator += 1
+        return found
 
     def _emit_selected(self, to_targets):
         for item in self.tree.selectedItems():
@@ -445,11 +469,14 @@ class FigureList(QListWidget):
             painter = QPainter(canvas)
             painter.setRenderHint(QPainter.Antialiasing)
             card = QPainterPath()
-            card.addRoundedRect(0, 0, self.THUMB.width(), self.THUMB.height(), 6, 6)
+            card.addRoundedRect(0.5, 0.5, self.THUMB.width() - 1, self.THUMB.height() - 1, 6, 6)
             painter.fillPath(card, QColor(COLORS["lightbox"]))
             painter.setClipPath(card)
             painter.drawPixmap((self.THUMB.width() - pixmap.width()) // 2,
                                (self.THUMB.height() - pixmap.height()) // 2, pixmap)
+            painter.setClipping(False)
+            painter.setPen(QColor("#d9dee6"))       # visible edge on light backgrounds
+            painter.drawPath(card)
             painter.end()
             thumb = QIcon(canvas)
             thumb.addPixmap(canvas, QIcon.Selected)    # no selection tint over the figure

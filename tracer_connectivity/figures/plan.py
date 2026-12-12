@@ -13,10 +13,12 @@ from .matrices import figure_connection_summary, figure_matrix
 from .network import figure_network
 from .rankings import figure_target_profile, figure_top_connections
 from .strips import figure_qc, figure_rank, figure_reciprocal, figure_strength
-from .style import plt, save
+from .customize import (STYLE_FILE, apply_overrides, figure_settings, is_default, save_style,
+                        style_context)
+from .style import figure_options, plt, save
 
 DEFAULT_OPTIONS = {"scale": "log", "self": False, "top": 25, "min_n": 1, "layout": "spring",
-                   "network_top": 0, "top_connections": 30}
+                   "network_top": 0, "top_connections": 30, "split_lines": False}
 ALL_REGIONS = "All regions"
 
 
@@ -73,23 +75,36 @@ def figure_plan(options, only=None):
     return plan
 
 
-def render(tables, options, out_dir, only=None, log=print, should_stop=lambda: False):
-    """Draw and save the figures; one that cannot be drawn is logged and skipped."""
-    files = []
-    where = f" ({only})" if only else ""
+def _plan(tables, options, only):
     plan = figure_plan(options, only)
     if "ipsi_contra_cells" not in tables:        # run made without the ipsi/contra option
         plan = [p for p in plan if not p[1].startswith(("Fig12_", "Fig13_"))]
+    return plan
+
+
+def render(tables, options, out_dir, only=None, log=print, should_stop=lambda: False,
+           on_figure=None):
+    """Draw and save the figures; one that cannot be drawn is logged and skipped.
+    on_figure() is called after each figure (for progress)."""
+    files = []
+    where = f" ({only})" if only else ""
+    plan = _plan(tables, options, only)
+    style = options.get("style")
     for label, stem, make in plan:
         if should_stop():
             break
         fig = None
         try:
-            fig = make(tables)
-            if fig is None:
-                log(f"{label}{where}: skipped (no connection measured in both directions)")
-                continue
-            save(fig, out_dir, stem)
+            with style_context(style), figure_options(options):
+                fig = make(tables)
+                if fig is None:
+                    log(f"{label}{where}: skipped (no connection measured in both "
+                        f"directions)")
+                    continue
+                number = stem.split("_")[0]
+                for warning in apply_overrides(fig, figure_settings(style, number), style):
+                    log(f"{label}{where}: {warning}")
+                save(fig, out_dir, stem)
             files.append((label, Path(out_dir) / f"{stem}.png"))
         except ValueError as error:          # expected: nothing to draw
             log(f"{label}{where}: skipped ({error})")
@@ -98,6 +113,8 @@ def render(tables, options, out_dir, only=None, log=print, should_stop=lambda: F
         finally:
             if fig is not None:
                 plt.close(fig)
+            if on_figure:
+                on_figure()
     return files
 
 
@@ -119,17 +136,30 @@ def render_all(tables, options, out_dir, per_region=False, log=print,
                 regions.append(region)
             else:
                 log(f"{region}: no accepted experiment, no per-region figures")
-    total = 1 + len(regions)
+    total = len(_plan(tables, options, None)) + sum(
+        len(_plan(tables, options, region)) for region in regions)
+    done = [0]
+
+    def step():
+        done[0] += 1
+        if on_progress:
+            on_progress(min(done[0], total), total)
+
     if on_progress:
         on_progress(0, total)
-    sets = {ALL_REGIONS: render(tables, options, out_dir, log=log, should_stop=should_stop)}
-    for i, region in enumerate(regions, start=1):
-        if on_progress:
-            on_progress(i, total)
+    style_file = out_dir / STYLE_FILE        # the style travels with the figures it made
+    if is_default(options.get("style")):
+        style_file.unlink(missing_ok=True)
+    else:
+        save_style(options["style"], style_file)
+        log(f"Figures drawn with a customized style (saved in figures/{STYLE_FILE})")
+    sets = {ALL_REGIONS: render(tables, options, out_dir, log=log, should_stop=should_stop,
+                                on_figure=step)}
+    for region in regions:
         if should_stop():
             break
         sets[region] = render(tables, options, out_dir / "by_region" / region, only=region,
-                              log=log, should_stop=should_stop)
+                              log=log, should_stop=should_stop, on_figure=step)
     if on_progress:
         on_progress(total, total)
     return sets

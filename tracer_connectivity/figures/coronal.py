@@ -3,8 +3,8 @@ hemisphere, with left-hemisphere injections mirrored."""
 
 import numpy as np
 
-from .style import (BLUE, GREY, TEXT, TEXT2, has_target_defined, kind_handles, kinds,
-                    median_label, not_available, plt, scatter, sources_of)
+from .style import (P, has_target_defined, kind_handles, kinds, median_label, not_available, plt,
+                    scatter, sources_of)
 
 DEFAULT_MIDLINE_UM = 5700.0  # CCFv3; used for runs saved without midline_um
 REGION_FILL = "#cce3fd"
@@ -90,7 +90,7 @@ def _coronal(ax, atlas, plane, fills=None, outline=(), labels=(), scale_bar=True
     for k in outline:
         if (units == k).any():
             for poly in polys(int(k)):
-                ax.add_patch(Polygon(poly, closed=True, fc="none", ec=TEXT, lw=1.4, zorder=4))
+                ax.add_patch(Polygon(poly, closed=True, fc="none", ec=P.text, lw=1.4, zorder=4))
 
     rows, cols = np.nonzero(units > 0)
     if not len(rows):
@@ -112,21 +112,21 @@ def _coronal(ax, atlas, plane, fills=None, outline=(), labels=(), scale_bar=True
     for name, x, y in spots:
         ty = max(y, placed[-1] + gap) if placed else y
         placed.append(ty)
-        ax.annotate(name, xy=(x, y), xytext=(x_right + 0.45, ty), fontsize=10.5, color=TEXT,
+        ax.annotate(name, xy=(x, y), xytext=(x_right + 0.45, ty), fontsize=10.5, color=P.text,
                     ha="left", va="center", zorder=6,
-                    arrowprops=dict(arrowstyle="-", color=TEXT, lw=0.8, shrinkA=2, shrinkB=0))
+                    arrowprops=dict(arrowstyle="-", color=P.text, lw=0.8, shrinkA=2, shrinkB=0))
     label_room = 1.6 if spots else 0.3
     ax.set_xlim(ml0 / 1000 - 0.1, x_right + label_room)
     ax.set_ylim(max(y_bottom, placed[-1] if placed else 0) + 0.35, y_top - 0.3)
     ax.set_aspect("equal")
     ax.axis("off")
     ax.text(0.0, 0.0, f"AP {atlas['ap'][plane] / 1000:.1f} mm", transform=ax.transAxes,
-            fontsize=10, color=TEXT2, ha="left", va="bottom")
+            fontsize=10, color=P.text2, ha="left", va="bottom")
     if scale_bar:
         x1 = x_right
         y0 = y_bottom + 0.2
-        ax.plot([x1 - 1.0, x1], [y0, y0], color=TEXT, lw=2.5, solid_capstyle="butt", zorder=7)
-        ax.text(x1 - 0.5, y0 - 0.06, "1 mm", ha="center", va="bottom", fontsize=9, color=TEXT)
+        ax.plot([x1 - 1.0, x1], [y0, y0], color=P.text, lw=2.5, solid_capstyle="butt", zorder=7)
+        ax.text(x1 - 0.5, y0 - 0.06, "1 mm", ha="center", va="bottom", fontsize=9, color=P.text)
 
 
 def figure_injection_coronal(tables, sections=3, only=None):
@@ -162,14 +162,17 @@ def figure_injection_coronal(tables, sections=3, only=None):
                      outline=selected, labels=[s] if j == 0 else (),
                      scale_bar=(i == 0 and j == sections - 1))
             here = nearest == j
-            scatter(ax, ml[here & ~ok], dv[here & ~ok], kind[here & ~ok], GREY, size=30, zorder=8)
-            scatter(ax, ml[here & ok], dv[here & ok], kind[here & ok], BLUE, size=38, zorder=8)
+            scatter(ax, ml[here & ~ok], dv[here & ~ok], kind[here & ~ok], P.rejected, size=30,
+                    zorder=8)
+            scatter(ax, ml[here & ok], dv[here & ok], kind[here & ok], P.accepted, size=38,
+                    zorder=8)
         axes[i, 0].text(-0.02, 0.5, f"{s}\n{ok.sum()} of {len(rows)}\naccepted",
                         transform=axes[i, 0].transAxes, ha="right", va="center", fontsize=11,
-                        color=TEXT)
+                        color=P.text)
     from matplotlib.lines import Line2D
     handles = kind_handles(prefix="accepted, ", target_defined=has_target_defined(tables)) + [
-        Line2D([], [], marker="o", ls="", color=GREY, markeredgecolor="white", label="rejected")]
+        Line2D([], [], marker="o", ls="", color=P.rejected, markeredgecolor="white",
+               label="rejected")]
     fig.legend(handles=handles, loc="lower center", ncol=len(handles), frameon=False,
                bbox_to_anchor=(0.5, -0.01))
     fig.tight_layout(rect=(0.06, 0.04, 1, 1))
@@ -199,7 +202,7 @@ def figure_projection_map(tables, max_sections=6, scale="log", only=None):
     low = max(float(np.quantile(usable["median"], 0.05)), usable["median"].max() * 1e-4)
     norm = (LogNorm(low, usable["median"].max()) if log
             else Normalize(0, usable["median"].max()))
-    cmap = plt.get_cmap("Blues")
+    cmap = P.colormap()
 
     rows_planes = []
     for s in sources:
@@ -232,7 +235,7 @@ def figure_projection_map(tables, max_sections=6, scale="log", only=None):
             _coronal(ax, atlas, planes[j], fills=fills, outline=selected,
                      labels=selected_names, scale_bar=(i == 0 and j == len(planes) - 1))
         axes[i, 0].text(-0.02, 0.5, f"from {s}", transform=axes[i, 0].transAxes, ha="right",
-                        va="center", fontsize=12, color=TEXT)
+                        va="center", fontsize=12, color=P.text)
     sm = plt.cm.ScalarMappable(norm=norm, cmap=cmap)
     fig.tight_layout(rect=(0.05, 0, 0.92, 1))
     cax = fig.add_axes([0.935, 0.25, 0.015, 0.5])

@@ -11,9 +11,10 @@ the command line.
 ![Selecting entorhinal and hippocampal regions, running the analysis and browsing the
 results](docs/images/demo.gif)
 
-*A complete run in the desktop application: lateral and medial entorhinal cortex (ENTl,
-ENTm), dentate gyrus (DG), CA3 and CA1 as sources and targets, with the
-ipsilateral/contralateral option (data already in the local cache).*
+*A complete run in the desktop application (light theme): lateral and medial entorhinal
+cortex (ENTl, ENTm), dentate gyrus (DG), CA3 and CA1 as sources and targets, with the
+ipsilateral/contralateral option (data already in the local cache), then the figures and
+a preview of another colour map in the Customize panel.*
 
 ## Installation
 
@@ -63,7 +64,7 @@ versions as `environment-lock-win64.yml`.
 To build it yourself, run `packaging\build_exe.bat` from the Anaconda Prompt with the
 environment active (the program is written to `dist\TracerConnectivity`). On GitHub,
 the `windows-exe` workflow builds it on Windows and attaches the zip to the release each
-time a version tag such as `v2.4.0` is pushed.
+time a version tag such as `v2.5.0` is pushed.
 
 ## Desktop application
 
@@ -92,13 +93,32 @@ at its bottom. The setup column follows three numbered steps:
 
 After a run, the run name and its key numbers (regions, accepted experiments,
 connections, QC threshold) stay above the results. *Figures* shows thumbnails on the left
-and the selected figure on a dark canvas (wheel to zoom, double-click to fit); *Options*
+and the selected figure on a neutral canvas (wheel to zoom, double-click to fit); *Options*
 opens the figure settings, and *Redraw figures* does not reload data. *Open run*
 (Ctrl+O) reopens an earlier run with its settings; *Settings* loads or saves a set of
-regions and parameters. The interface uses the Inter and JetBrains Mono fonts, included
-with the program under the SIL Open Font License (`tracer_connectivity/gui/assets/fonts`).
+regions and parameters. *Settings > Appearance* switches between a light and a dark
+theme, or follows the Windows setting (Ctrl+Shift+L switches directly); figures keep
+their white background in both. The interface uses the Inter and JetBrains Mono fonts,
+included with the program under the SIL Open Font License
+(`tracer_connectivity/gui/assets/fonts`).
 
-| Summary of a run | Figures tab |
+*Customize* (next to *Options*) changes how the figures look, never what they show:
+
+- *All figures*: colours (accepted, rejected, contralateral, text, axes, grid), the colour
+  map of the matrices, network and projection map (perceptually uniform maps only), font
+  and font sizes, axis and tick lines, marker size, values in matrix cells.
+- *This figure*: title, axis labels, axis limits, tick spacing, rotation of the x labels,
+  legend position and figure size. The fields show the figure's own values; change one to
+  set it. These apply to the same figure in every region set.
+
+Each change is previewed at once; *Apply to all figures* saves them (PNG, SVG, PDF).
+Values, the log/linear scale, injection QC and sample sizes are not affected. When axis
+limits hide data points, the panel says how many. The settings are saved with the figures
+(`figures/figure_style.json`), so *Open run* and *Redraw figures* give the same figures
+again; *Save style…* and *Load style…* reuse a style in other runs, and *Restore default
+style* goes back to the predefined one.
+
+| Summary of a run (light theme) | Figures with the Customize panel (dark theme) |
 |---|---|
 | ![Summary tab](docs/images/gui_summary.png) | ![Figures tab](docs/images/gui_figures.png) |
 
@@ -110,8 +130,9 @@ python make_figures.py --name hippocampal_circuit --per-region
 ```
 
 The first time, this downloads 185 experiments (about 10 minutes); afterwards it runs
-in seconds. Default settings: QC threshold 0.95, wild type and Cre-line experiments. Accepted
-experiments: ENTl 11 of 42, ENTm 11 of 38, DG 14 of 43, CA3 10 of 29, CA1 8 of 33.
+in seconds. Default settings: QC threshold 0.95, wild type and Cre-line experiments
+together. Accepted experiments: ENTl 11 of 42, ENTm 11 of 38, DG 14 of 43, CA3 10 of 29,
+CA1 8 of 33.
 
 | Median strength matrix (Fig4) | Ipsilateral and contralateral matrices (Fig12) |
 |---|---|
@@ -148,6 +169,7 @@ python run_analysis.py --sources CLA SUB --region-threshold CLA=0.5
 python run_analysis.py --spec output/my_run/run_parameters.json --name my_run_repeat
 python run_analysis.py --verify output/my_run     # results and cache match the manifest
 python make_figures.py --name my_run --scale linear --per-region
+python make_figures.py --name my_run --figure-style my_figure_style.json
 ```
 
 See `--help` of each script for all options.
@@ -211,7 +233,7 @@ Each run is saved in `output/<run name>/`:
 | `run_parameters.json` | regions, parameters and software version (`--spec` repeats the run) |
 | `run_manifest.json` | provenance: versions, git commit, input files and results with checksums |
 | `run_log.txt`, `anatomy.npz` | run log; atlas sections for figures 8-9 |
-| `figures/` | PNG (300 dpi), SVG and PDF |
+| `figures/` | PNG (300 dpi), SVG and PDF; `figure_style.json` if the figures were customized |
 
 Figures: 1 injection QC · 2 strength per experiment · 3 A → B next to B → A ·
 4 median strength matrix · 5 rank · 6 network · 7 brain-wide target profile ·
@@ -220,8 +242,10 @@ Figures: 1 injection QC · 2 strength per experiment · 3 A → B next to B → 
 12 ipsilateral and contralateral matrices · 13 ipsi vs contra per experiment and laterality
 index (12 and 13 only with the ipsi/contra option).
 With the per-region option, each source region also gets its own set. In the figures,
-filled circles are Cre lines, open circles wild type and triangles target-defined
-experiments.
+wild-type and Cre-line experiments are drawn together (circles) and target-defined
+experiments as triangles; the figure option *Cre lines and wild type apart*
+(`--split-lines`) draws Cre lines as filled and wild type as open circles. The analysis
+always uses both together.
 
 ## Project layout
 
@@ -254,14 +278,14 @@ pytest; each run is repeated from its `run_parameters.json` and every table is c
 
 If you use Tracer Connectivity in your research, please cite the specific version used:
 
-Guglielmo, S. (2026). *Tracer Connectivity* (Version 2.4.0) [Computer software]. GitHub.
+Guglielmo, S. (2026). *Tracer Connectivity* (Version 2.5.0) [Computer software]. GitHub.
 https://github.com/StefanoGuglielmo/tracer-connectivity
 
 ```bibtex
 @software{guglielmo_tracer_connectivity,
   author  = {Guglielmo, Stefano},
   title   = {Tracer Connectivity},
-  version = {2.4.0},
+  version = {2.5.0},
   year    = {2026},
   url     = {https://github.com/StefanoGuglielmo/tracer-connectivity}
 }

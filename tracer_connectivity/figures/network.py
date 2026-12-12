@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from .style import TEXT, median_label, not_available, plt
+from .style import (P, median_label, not_available, plt)
 
 def figure_network(tables, scale="log", min_n=1, layout="spring", only=None, top_edges=0):
     """Node = region, arrow = connection, width and colour = median strength.
@@ -54,7 +54,7 @@ def figure_network(tables, scale="log", min_n=1, layout="spring", only=None, top
 
     side = min(7.0 + 0.45 * max(len(names) - 5, 0), 14.0)   # more room for more regions
     fig, ax = plt.subplots(figsize=(side + 1.0, side))
-    cmap = plt.get_cmap("Blues")
+    cmap = P.colormap()
     ordered = sorted(graph.edges(data=True), key=lambda e: e[2]["level"])
     node_size = 2200
 
@@ -73,8 +73,8 @@ def figure_network(tables, scale="log", min_n=1, layout="spring", only=None, top
         connectionstyle="arc3,rad=0.18", node_size=node_size, min_source_margin=4,
         min_target_margin=6)
     nx.draw_networkx_nodes(graph, pos, ax=ax, node_size=node_size, node_color="white",
-                           edgecolors=TEXT, linewidths=1.4)
-    nx.draw_networkx_labels(graph, pos, ax=ax, font_size=11.5, font_color=TEXT)
+                           edgecolors=P.text, linewidths=1.4)
+    nx.draw_networkx_labels(graph, pos, ax=ax, font_size=11.5, font_color=P.text)
     ax.axis("off")
     ax.margins(0.15)
     from matplotlib.lines import Line2D

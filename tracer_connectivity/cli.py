@@ -7,6 +7,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import figures, pipeline, provenance, report
+from .figures import customize
 from .config import Config, RunSpec, check_run_name
 
 REGION_HELP = """Regions: atlas acronym or id ("RSPv", "382"), or a named group of
@@ -276,6 +277,15 @@ def figures_main(argv=None):
                         help="number of connections in the strongest-connections figure")
     parser.add_argument("--per-region", action="store_true",
                         help="also save one figure set per source region")
+    parser.add_argument("--split-lines", action="store_true",
+                        help="draw Cre-line and wild-type experiments with different markers "
+                             "(default: drawn together)")
+    style = parser.add_mutually_exclusive_group()
+    style.add_argument("--figure-style", metavar="FILE",
+                       help="figure style saved from the application (colours, fonts, axes, "
+                            "sizes). Default: the style saved with the run's figures, if any")
+    style.add_argument("--default-style", action="store_true",
+                       help="draw with the default style (removes the run's saved style)")
     args = parser.parse_args(argv)
 
     if args.run_dir:
@@ -289,7 +299,16 @@ def figures_main(argv=None):
         return 1
     options = {"scale": args.scale, "self": args.include_self, "top": args.top,
                "min_n": args.min_n, "layout": args.layout,
-               "top_connections": args.top_connections, "network_top": args.network_top}
+               "top_connections": args.top_connections, "network_top": args.network_top,
+               "split_lines": args.split_lines}
+    try:
+        if args.figure_style:
+            options["style"] = customize.load_style(args.figure_style)
+        elif not args.default_style:
+            options["style"] = customize.run_style(run_dir / "figures")
+    except (OSError, ValueError) as error:
+        print(f"ERROR: cannot read the figure style: {error}", file=sys.stderr)
+        return 1
     sets = figures.render_all(tables, options, run_dir / "figures", per_region=args.per_region,
                               log=print)
     for name, files in sets.items():

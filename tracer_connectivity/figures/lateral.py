@@ -6,11 +6,10 @@ import textwrap
 import numpy as np
 
 from .matrices import draw_matrix, matrix_norm
-from .style import (BLUE, GRID, TEXT, TEXT2, column_width, has_target_defined, jitter, kinds,
-                    log_floor, marker_legend, median_label, plt, scatter, set_column_labels,
-                    sources_of, value_label)
+from .style import (P, column_width, has_target_defined, jitter, kinds, log_floor, marker_legend,
+                    median_label, plt, scatter, set_column_labels, sources_of,
+                    value_label)
 
-CONTRA = "#c2571a"
 
 
 def _require(tables):
@@ -40,8 +39,8 @@ def figure_ipsi_contra_matrices(tables, scale="log"):
                 blocked_text="injection\nsite")
     image = draw_matrix(axes[1], contra, np.zeros(shape, dtype=bool), norm, scale, sources,
                         targets)
-    axes[0].set_title("Ipsilateral (injected hemisphere)", pad=34, color=TEXT)
-    axes[1].set_title("Contralateral", pad=34, color=TEXT)
+    axes[0].set_title("Ipsilateral (injected hemisphere)", pad=34, color=P.text)
+    axes[1].set_title("Contralateral", pad=34, color=P.text)
     axes[1].set_ylabel("")
     bar = fig.colorbar(image, ax=axes, fraction=0.03, pad=0.03)
     label = median_label(meta) + (" (log)" if scale == "log" else "")
@@ -87,61 +86,61 @@ def figure_ipsi_contra(tables, scale="log", only=None):
         y_c = y_of(rows["contra_value"].fillna(0))
         both = ipsi_ok & contra_ok
         for a, b, c, d in zip(x_i[both], x_c[both], y_i[both], y_c[both]):
-            top.plot([a, b], [c, d], color=GRID, lw=0.9, zorder=2)
+            top.plot([a, b], [c, d], color=P.grid, lw=0.9, zorder=2)
         kind = kinds(rows)
-        scatter(top, x_i[ipsi_ok], y_i[ipsi_ok], kind[ipsi_ok], BLUE, size=34)
-        scatter(top, x_c[contra_ok], y_c[contra_ok], kind[contra_ok], CONTRA, size=34)
-        for x, prefix, colour in ((k - 0.2, "ipsi", BLUE), (k + 0.2, "contra", CONTRA)):
+        scatter(top, x_i[ipsi_ok], y_i[ipsi_ok], kind[ipsi_ok], P.accepted, size=34)
+        scatter(top, x_c[contra_ok], y_c[contra_ok], kind[contra_ok], P.contra, size=34)
+        for x, prefix, colour in ((k - 0.2, "ipsi", P.accepted), (k + 0.2, "contra", P.contra)):
             if int(cell[f"{prefix}_n"]):
                 med, q25, q75 = (float(cell[f"{prefix}_{c}"]) for c in ("median", "q25", "q75"))
-                top.plot([x, x], y_of([q25, q75]), color=TEXT, lw=1.6, zorder=5)
-                top.plot([x - 0.13, x + 0.13], y_of([med, med]), color=TEXT, lw=2.6, zorder=6)
+                top.plot([x, x], y_of([q25, q75]), color=P.text, lw=1.6, zorder=5)
+                top.plot([x - 0.13, x + 0.13], y_of([med, med]), color=P.text, lw=2.6, zorder=6)
         if is_self:
             top.text(k - 0.2, 0.02, "inj.\nsite", ha="center", va="bottom", fontsize=9.5,
-                     color=TEXT2, transform=top.get_xaxis_transform())
+                     color=P.text2, transform=top.get_xaxis_transform())
 
         index = rows["laterality_index"].dropna().astype(float)
         if len(index):
             sub = rows.loc[index.index]
             scatter(bottom, k + jitter(len(index), width=0.18, seed=k), index, kinds(sub),
-                    TEXT2, size=30)
+                    P.text2, size=30)
             med, q25, q75 = (float(cell[f"laterality_index_{c}"])
                              for c in ("median", "q25", "q75"))
-            bottom.plot([k, k], [q25, q75], color=TEXT, lw=1.6, zorder=5)
-            bottom.plot([k - 0.25, k + 0.25], [med, med], color=TEXT, lw=2.6, zorder=6)
+            bottom.plot([k, k], [q25, q75], color=P.text, lw=1.6, zorder=5)
+            bottom.plot([k - 0.25, k + 0.25], [med, med], color=P.text, lw=2.6, zorder=6)
         n = int(cell["contra_n"]) if is_self else int(cell["n_paired"])
         flag = " (low n)" if str(cell["low_n"]).lower() == "true" else ""
         labels.append(f"{s}\n→ {t}\nn={n}{flag}")
         if k:
             for ax in (top, bottom):
-                ax.axvline(k - 0.5, color=GRID, lw=0.8, zorder=1)
+                ax.axvline(k - 0.5, color=P.grid, lw=0.8, zorder=1)
 
     if log:
         top.set_yscale("log")
         if has_zero:
-            top.axhline(floor * 1.8, color=GRID, lw=0.8, ls=":")
+            top.axhline(floor * 1.8, color=P.grid, lw=0.8, ls=":")
             ticks = [t for t in top.get_yticks() if t > floor * 2]
             top.set_yticks([floor] + ticks, ["0"] + [f"{t:g}" for t in ticks])
             top.set_ylim(floor / 1.6, None)
     else:
         top.set_ylim(bottom=0)
     top.set_ylabel(value_label(meta) + (" (log)" if log else ""))
-    top.yaxis.grid(True, color=GRID, lw=0.6)
+    top.yaxis.grid(True, color=P.grid, lw=0.6)
     top.set_axisbelow(True)
     from matplotlib.lines import Line2D
-    sides = [Line2D([], [], marker="s", ls="", color=BLUE, label="ipsilateral"),
-             Line2D([], [], marker="s", ls="", color=CONTRA, label="contralateral")]
+    sides = [Line2D([], [], marker="s", ls="", color=P.accepted, label="ipsilateral"),
+             Line2D([], [], marker="s", ls="", color=P.contra, label="contralateral")]
     marker_legend(top, extra=sides, target_defined=has_target_defined(tables))
 
-    bottom.axhline(0, color=TEXT2, lw=0.8, ls="--", zorder=1)
+    bottom.axhline(0, color=P.text2, lw=0.8, ls="--", zorder=1)
     bottom.set_ylim(-1.08, 1.08)
     bottom.set_yticks([-1, -0.5, 0, 0.5, 1])
     bottom.set_ylabel("Laterality index\n(contra - ipsi) / (contra + ipsi)")
     bottom.text(1.01, 0.97, "contralateral", transform=bottom.transAxes, va="top",
-                fontsize=10.5, color=TEXT2)
+                fontsize=10.5, color=P.text2)
     bottom.text(1.01, 0.03, "ipsilateral", transform=bottom.transAxes, va="bottom",
-                fontsize=10.5, color=TEXT2)
-    bottom.yaxis.grid(True, color=GRID, lw=0.6)
+                fontsize=10.5, color=P.text2)
+    bottom.yaxis.grid(True, color=P.grid, lw=0.6)
     bottom.set_axisbelow(True)
     set_column_labels(bottom, labels)
     bottom.set_xlim(-0.6, len(columns) - 0.4)

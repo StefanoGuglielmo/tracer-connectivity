@@ -3,7 +3,7 @@
 import numpy as np
 
 from .matrices import connection_table, rank_colour, rank_legend_handles
-from .style import BLUE, GREY, GRID, TEXT, TEXT2, not_available, plt, sources_of, value_label
+from .style import (P, not_available, plt, sources_of, value_label)
 
 def figure_target_profile(tables, top=25, only=None):
     meta = tables["metadata"]
@@ -29,14 +29,14 @@ def figure_target_profile(tables, top=25, only=None):
             ax.set_yticks([])
             ax.set_xscale("log")
             ax.text(0.5, 0.5, f"from {s}\nno accepted experiment", transform=ax.transAxes,
-                    ha="center", va="center", fontsize=11, color=TEXT2)
+                    ha="center", va="center", fontsize=11, color=P.text2)
             continue
         labels = []
         for y, row in enumerate(order):
             if row is None:
                 labels.append("…")
                 continue
-            colour = BLUE if row.is_selected_region else GREY
+            colour = P.accepted if row.is_selected_region else P.rejected
             ax.plot([row.q25, row.q75], [y, y], color=colour, lw=1.8, zorder=2)
             ax.scatter([row.median], [y], s=46, color=colour, edgecolor="white",
                        linewidth=0.6, zorder=3)
@@ -45,21 +45,21 @@ def figure_target_profile(tables, top=25, only=None):
         ax.set_yticks(range(len(order)), labels)
         for tick, row in zip(ax.get_yticklabels(), order):
             if row is not None and row.is_selected_region:
-                tick.set_color(BLUE)
+                tick.set_color(P.accepted)
                 tick.set_fontweight("bold")
         ax.set_ylim(len(order) - 0.5, -0.5)
         ax.set_xscale("log")
-        ax.xaxis.grid(True, color=GRID, lw=0.6)
+        ax.xaxis.grid(True, color=P.grid, lw=0.6)
         ax.set_axisbelow(True)
         ax.set_xlabel(value_label(meta))
         ax.xaxis.set_tick_params(labelbottom=True)
         n = int(shown["n_source_accepted"].iloc[0]) if len(shown) else 0
         ax.text(0.98, 0.02, f"from {s}\nn={n}", transform=ax.transAxes, ha="right",
-                va="bottom", fontsize=11, color=TEXT)
+                va="bottom", fontsize=11, color=P.text)
     from matplotlib.lines import Line2D
-    handles = [Line2D([], [], marker="o", ls="-", color=BLUE, label="selected region"),
-               Line2D([], [], marker="o", ls="-", color=GREY, label="other brain region"),
-               Line2D([], [], color=TEXT, lw=0, label="dot = median, line = IQR")]
+    handles = [Line2D([], [], marker="o", ls="-", color=P.accepted, label="selected region"),
+               Line2D([], [], marker="o", ls="-", color=P.rejected, label="other brain region"),
+               Line2D([], [], color=P.text, lw=0, label="dot = median, line = IQR")]
     fig.legend(handles=handles, loc="lower center", ncol=3, frameon=False,
                bbox_to_anchor=(0.5, -0.01))
     fig.tight_layout(rect=(0, 0.04, 1, 1))
@@ -81,7 +81,7 @@ def figure_top_connections(tables, top=30, only=None):
         rank = f"rank {row['median_rank']:.0f}" if np.isfinite(row["median_rank"]) \
             else "not ranked"
         ax.text(1.01, y, rank, transform=ax.get_yaxis_transform(),
-                ha="left", va="center", fontsize=10.5, color=TEXT2)
+                ha="left", va="center", fontsize=10.5, color=P.text2)
     ax.set_yticks(range(len(rows)),
                   [f"{a} → {b}" for a, b in zip(rows["source"], rows["target"])])
     if only:
@@ -90,7 +90,7 @@ def figure_top_connections(tables, top=30, only=None):
     ax.set_ylim(len(rows) - 0.5, -0.5)
     ax.set_xscale("log")
     ax.set_xlabel(value_label(meta))
-    ax.xaxis.grid(True, color=GRID, lw=0.6)
+    ax.xaxis.grid(True, color=P.grid, lw=0.6)
     ax.set_axisbelow(True)
     ax.legend(handles=rank_legend_handles(), title="Target rank for the source "
               "(among all brain regions)", loc="upper center", bbox_to_anchor=(0.45, -0.16),

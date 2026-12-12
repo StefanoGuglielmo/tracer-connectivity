@@ -3,9 +3,8 @@ A->B next to B->A (Fig3) and rank (Fig5)."""
 
 import numpy as np
 
-from .style import (BLUE, GREY, GRID, TEXT, column_width, has_target_defined, jitter, kinds,
-                    log_floor, marker_legend, plt, scatter, set_column_labels,
-                    sources_of, value_label)
+from .style import (P, column_width, has_target_defined, jitter, kinds, log_floor, marker_legend,
+                    plt, scatter, set_column_labels, sources_of, value_label)
 
 def figure_qc(tables, only=None):
     meta = tables["metadata"]
@@ -21,9 +20,9 @@ def figure_qc(tables, only=None):
         frac = rows[f"inj_{region}"].to_numpy(float)
         x = i + jitter(len(rows), seed=i)
         ok = rows["accepted"].astype(str).str.lower().eq("true").to_numpy()
-        scatter(ax, x[~ok], frac[~ok], kinds(rows)[~ok], GREY, size=34)
-        scatter(ax, x[ok], frac[ok], kinds(rows)[ok], BLUE, size=42)
-        ax.plot([i - 0.42, i + 0.42], [thresholds[region]] * 2, color=TEXT, lw=1.3, ls="--",
+        scatter(ax, x[~ok], frac[~ok], kinds(rows)[~ok], P.rejected, size=34)
+        scatter(ax, x[ok], frac[ok], kinds(rows)[ok], P.accepted, size=42)
+        ax.plot([i - 0.42, i + 0.42], [thresholds[region]] * 2, color=P.text, lw=1.3, ls="--",
                 zorder=2)
         labels.append(f"{region}\n{ok.sum()} of {len(rows)}")
     ax.set_xticks(range(len(sources)), labels)
@@ -31,12 +30,13 @@ def figure_qc(tables, only=None):
     ax.set_ylim(0, 1.02)
     ax.set_xlabel("Injected region (accepted of all experiments)")
     ax.set_ylabel("Fraction of injection in the region")
-    ax.yaxis.grid(True, color=GRID, lw=0.6)
+    ax.yaxis.grid(True, color=P.grid, lw=0.6)
     ax.set_axisbelow(True)
     from matplotlib.lines import Line2D
-    marker_legend(ax, target_defined=has_target_defined(tables), extra=[
-        Line2D([], [], marker="o", ls="", color=GREY, markeredgecolor="white", label="rejected"),
-        Line2D([], [], color=TEXT, lw=1.3, ls="--", label="QC threshold")])
+    marker_legend(ax, target_defined=has_target_defined(tables), together="accepted", extra=[
+        Line2D([], [], marker="o", ls="", color=P.rejected, markeredgecolor="white",
+               label="rejected"),
+        Line2D([], [], color=P.text, lw=1.3, ls="--", label="QC threshold")])
     return fig
 
 
@@ -62,12 +62,12 @@ def figure_strength(tables, scale="log", include_self=False, only=None):
     for k, (s, t) in enumerate(columns):
         conn = connections[(connections["source"] == s) & (connections["target"] == t)].iloc[0]
         pts = numeric[(numeric["source"] == s) & (numeric["target"] == t)]
-        colour = BLUE
+        colour = P.accepted
         x = k + jitter(len(pts), width=0.22, seed=k)
         scatter(ax, x, y_of(pts["value"]), kinds(pts), colour, size=40)
         if int(conn["n_valid"]):
             med, q25, q75 = (float(conn[c]) for c in ("median", "q25", "q75"))
-            mark = TEXT
+            mark = P.text
             ax.plot([k, k], y_of([q25, q75]), color=mark, lw=1.8, zorder=5,
                     solid_capstyle="round")
             ax.plot([k - 0.3, k + 0.3], y_of([med, med]), color=mark, lw=2.8, zorder=6,
@@ -81,9 +81,9 @@ def figure_strength(tables, scale="log", include_self=False, only=None):
         if not idx:
             continue
         ax.text(np.mean(idx), 1.02, f"from {s}", ha="center", va="bottom", fontsize=12.5,
-                color=TEXT, transform=ax.get_xaxis_transform())
+                color=P.text, transform=ax.get_xaxis_transform())
         if idx[0] > 0:
-            ax.axvline(idx[0] - 0.5, color=GRID, lw=0.8, zorder=1)
+            ax.axvline(idx[0] - 0.5, color=P.grid, lw=0.8, zorder=1)
 
     set_column_labels(ax, tick_labels)
     ax.set_xlabel("Target")
@@ -91,14 +91,14 @@ def figure_strength(tables, scale="log", include_self=False, only=None):
     if log:
         ax.set_yscale("log")
         if has_zero:
-            ax.axhline(floor * 1.8, color=GRID, lw=0.8, ls=":")
+            ax.axhline(floor * 1.8, color=P.grid, lw=0.8, ls=":")
             ticks = [t for t in ax.get_yticks() if t > floor * 2]
             ax.set_yticks([floor] + ticks, ["0"] + [f"{t:g}" for t in ticks])
             ax.set_ylim(floor / 1.6, None)
     else:
         ax.set_ylim(bottom=0)
     ax.set_ylabel(value_label(meta) + (" (log)" if log else ""))
-    ax.yaxis.grid(True, color=GRID, lw=0.6, which="major")
+    ax.yaxis.grid(True, color=P.grid, lw=0.6, which="major")
     ax.set_axisbelow(True)
     marker_legend(ax, target_defined=has_target_defined(tables))
     return fig
@@ -132,15 +132,15 @@ def figure_reciprocal(tables, scale="log", only=None):
         conn = connections[(connections["source"] == s) & (connections["target"] == t)].iloc[0]
         pts = numeric[(numeric["source"] == s) & (numeric["target"] == t)]
         x = k + jitter(len(pts), width=0.2, seed=k)
-        scatter(ax, x, y_of(pts["value"]), kinds(pts), BLUE, size=40)
+        scatter(ax, x, y_of(pts["value"]), kinds(pts), P.accepted, size=40)
         if int(conn["n_valid"]):
             med, q25, q75 = (float(conn[c]) for c in ("median", "q25", "q75"))
-            ax.plot([k, k], y_of([q25, q75]), color=TEXT, lw=1.8, zorder=5)
-            ax.plot([k - 0.28, k + 0.28], y_of([med, med]), color=TEXT, lw=2.8, zorder=6)
+            ax.plot([k, k], y_of([q25, q75]), color=P.text, lw=1.8, zorder=5)
+            ax.plot([k - 0.28, k + 0.28], y_of([med, med]), color=P.text, lw=2.8, zorder=6)
         missing = int(conn["n_absent"]) + int(conn["n_nan"])
         labels.append(f"{s}\n→ {t}" + (f"\n+{missing} missing" if missing else ""))
         if k % 2 == 1 and k < len(columns) - 1:
-            ax.axvline(k + 0.5, color=GRID, lw=0.8, zorder=1)
+            ax.axvline(k + 0.5, color=P.grid, lw=0.8, zorder=1)
     set_column_labels(ax, labels)
     ax.set_xlim(-0.6, len(columns) - 0.4)
     if log:
@@ -148,7 +148,7 @@ def figure_reciprocal(tables, scale="log", only=None):
     else:
         ax.set_ylim(bottom=0)
     ax.set_ylabel(value_label(meta) + (" (log)" if log else ""))
-    ax.yaxis.grid(True, color=GRID, lw=0.6)
+    ax.yaxis.grid(True, color=P.grid, lw=0.6)
     ax.set_axisbelow(True)
     marker_legend(ax, target_defined=has_target_defined(tables))
     return fig
@@ -169,11 +169,11 @@ def figure_rank(tables, include_self=False, only=None):
         conn = connections[(connections["source"] == s) & (connections["target"] == t)].iloc[0]
         pts = ranks[(ranks["source"] == s) & (ranks["target"] == t) & ranks["rank"].notna()]
         x = k + jitter(len(pts), width=0.22, seed=k)
-        scatter(ax, x, pts["rank"].to_numpy(float), kinds(pts), BLUE, size=40)
+        scatter(ax, x, pts["rank"].to_numpy(float), kinds(pts), P.accepted, size=40)
         if int(conn["n_ranked"]):
             med, q25, q75 = (float(conn[c]) for c in ("median_rank", "q25_rank", "q75_rank"))
-            ax.plot([k, k], [q25, q75], color=TEXT, lw=1.8, zorder=5)
-            ax.plot([k - 0.3, k + 0.3], [med, med], color=TEXT, lw=2.8, zorder=6)
+            ax.plot([k, k], [q25, q75], color=P.text, lw=1.8, zorder=5)
+            ax.plot([k - 0.3, k + 0.3], [med, med], color=P.text, lw=2.8, zorder=6)
         unranked = int(conn["n_cohort"]) - int(conn["n_ranked"])
         labels.append(f"{t}" + (f"\n+{unranked} not ranked" if unranked else ""))
     for s in sources:
@@ -181,9 +181,9 @@ def figure_rank(tables, include_self=False, only=None):
         if not idx:
             continue
         ax.text(np.mean(idx), 1.02, f"from {s}", ha="center", va="bottom", fontsize=12.5,
-                color=TEXT, transform=ax.get_xaxis_transform())
+                color=P.text, transform=ax.get_xaxis_transform())
         if idx[0] > 0:
-            ax.axvline(idx[0] - 0.5, color=GRID, lw=0.8, zorder=1)
+            ax.axvline(idx[0] - 0.5, color=P.grid, lw=0.8, zorder=1)
 
     pool = int(meta["rank_pool_size"])
     ax.set_yscale("log")
@@ -195,7 +195,7 @@ def figure_rank(tables, include_self=False, only=None):
     ax.set_xlim(-0.6, len(columns) - 0.4)
     ax.set_xlabel("Target")
     ax.set_ylabel(f"Rank among {pool} brain regions (1 = strongest)")
-    ax.yaxis.grid(True, color=GRID, lw=0.6)
+    ax.yaxis.grid(True, color=P.grid, lw=0.6)
     ax.set_axisbelow(True)
     marker_legend(ax, target_defined=has_target_defined(tables))
     return fig

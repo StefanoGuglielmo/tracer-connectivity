@@ -1,18 +1,23 @@
 """Main window: region choice, analysis settings and results."""
 
+import json
+import shutil
+import tempfile
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QAction, QIcon, QKeySequence
+from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QIcon, QKeySequence
 from PySide6.QtWidgets import (
-    QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout,
-    QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox,
-    QPlainTextEdit, QProgressBar, QPushButton, QRadioButton, QScrollArea, QSpinBox,
-    QStackedWidget, QTableView, QTextBrowser, QToolButton, QVBoxLayout, QWidget)
+    QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog,
+    QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu,
+    QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QRadioButton, QScrollArea,
+    QSpinBox, QStackedWidget, QTableView, QTextBrowser, QToolButton, QVBoxLayout, QWidget)
 
 from .. import APP_NAME, __version__, figures, pipeline, regions, report
 from ..config import Config, RunSpec, check_run_name
 from . import tasks, theme
+from ..figures import customize as cz
+from .customize_panel import PANEL_WIDTH, CustomizePanel
 from .dialogs import AboutDialog, ThresholdDialog
 from .effects import Constellation, Spinner, Stage, Toast, glow, slide
 from .widgets import (FigureList, FigureWindow, FrameModel, ImageView, RegionBrowser,
@@ -180,6 +185,13 @@ class MainWindow(QMainWindow):
         self.figure_windows = []
         self._pending = None
         self._announce = False
+        self.figure_style = cz.default_style()       # what the panel shows
+        self.applied_style = cz.default_style()      # what the saved figures were drawn with
+        self._preview_task = None
+        self._preview_again = False
+        self._preview_dir = Path(tempfile.mkdtemp(prefix="tracer_preview_"))
+        self._preview_count = 0
+        self._facts_cache = {}
 
         central = QWidget()
         root = QHBoxLayout(central)
@@ -192,6 +204,11 @@ class MainWindow(QMainWindow):
         root.addWidget(stage, 1)
         self.setCentralWidget(central)
         self.toast = Toast(central)
+        theme.on_change(self._theme_changed)
+        try:                               # "Same as Windows" follows the system setting
+            QGuiApplication.styleHints().colorSchemeChanged.connect(self._system_theme_changed)
+        except AttributeError:
+            pass
         self.resize(1500, 920)
         self._set_busy(True)
         self._start(tasks.Task(tasks.open_session, self.cfg), self._session_ready)
@@ -206,7 +223,8 @@ class MainWindow(QMainWindow):
         col.setContentsMargins(8, 14, 8, 14)
         col.setSpacing(6)
         logo = QLabel()
-        logo.setPixmap(QIcon(str(theme.ASSETS / "logo.svg")).pixmap(QSize(42, 42)))
+        self._logo = logo
+        logo.setPixmap(QIcon(str(theme.logo_path())).pixmap(QSize(42, 42)))
         logo.setAlignment(Qt.AlignHCenter)
         logo.setToolTip(f"{APP_NAME} {__version__}")
         col.addWidget(logo)
@@ -215,7 +233,7 @@ class MainWindow(QMainWindow):
         def rail_button(text, name, tip, checkable=True):
             button = QToolButton()
             button.setText(text)
-            button.setIcon(theme.icon(name, theme.COLORS["muted"], size=22))
+            theme.bind_icon(button, name, "muted", size=22)
             button.setIconSize(QSize(22, 22))
             button.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
             button.setCheckable(checkable)
@@ -231,7 +249,7 @@ class MainWindow(QMainWindow):
         col.addWidget(self.setup_toggle, 0, Qt.AlignHCenter)
         line = QFrame()
         line.setFixedHeight(1)
-        line.setStyleSheet(f"background: {theme.COLORS['border']};")
+        line.setObjectName("railLine")
         col.addWidget(line)
         self.nav = QButtonGroup(self)
         self.nav.setExclusive(True)
@@ -262,6 +280,19 @@ class MainWindow(QMainWindow):
         menu.addAction(action("Save settings…", self._save_settings, QKeySequence.Save))
         menu.addSeparator()
         menu.addAction(action("Open output folder", self._open_folder))
+        menu.addSeparator()
+        appearance = menu.addMenu("Appearance")
+        self.theme_actions = QActionGroup(self)
+        self.theme_actions.setExclusive(True)
+        for choice, text in (("system", "Same as Windows"), ("light", "Light"),
+                             ("dark", "Dark")):
+            act = appearance.addAction(text)
+            act.setCheckable(True)
+            act.setData(choice)
+            act.setChecked(choice == theme.saved_choice())
+            self.theme_actions.addAction(act)
+        self.theme_actions.triggered.connect(lambda act: self._set_theme(act.data()))
+        action("Switch light/dark", self._toggle_theme, QKeySequence("Ctrl+Shift+L"))
         settings.setMenu(menu)
         settings.setPopupMode(QToolButton.InstantPopup)
         help_button = rail_button("Help", "help", "Methods and usage", False)
@@ -391,7 +422,7 @@ class MainWindow(QMainWindow):
         out_row = QHBoxLayout()
         self.output_dir = QLineEdit(str(self.cfg.output_dir))
         browse = QPushButton()
-        browse.setIcon(theme.icon("folder"))
+        theme.bind_icon(browse, "folder")
         browse.setFixedWidth(38)
         browse.setToolTip("Choose the output folder")
         browse.clicked.connect(self._choose_output_dir)
@@ -438,8 +469,7 @@ class MainWindow(QMainWindow):
         buttons.setSpacing(8)
         self.run_button = QPushButton("Run analysis")
         self.run_button.setObjectName("primary")
-        self.run_button.setIcon(theme.icon("play", theme.COLORS["accent_text"],
-                                           theme.COLORS["accent_text"]))
+        theme.bind_icon(self.run_button, "play", "accent_text", "accent_text")
         self.run_button.setIconSize(QSize(16, 16))
         self.run_button.setCursor(Qt.PointingHandCursor)
         self.run_button.setToolTip("Load the experiments (downloading new ones once), run "
@@ -447,6 +477,7 @@ class MainWindow(QMainWindow):
                                    "(Ctrl+R)")
         self.run_button.clicked.connect(self._run)
         glow(self.run_button, blur=34, alpha=90, dy=8)
+        theme.on_change(lambda: glow(self.run_button, blur=34, alpha=90, dy=8))
         buttons.addWidget(self.run_button, 1)
         self.cancel_button = QPushButton("Cancel")
         self.cancel_button.setObjectName("danger")
@@ -512,10 +543,15 @@ class MainWindow(QMainWindow):
         self.per_region.setToolTip("All figures except the matrices (4, 10), saved in "
                                    "figures/by_region/<region>/; choose with 'Figures for'.")
         box.addWidget(self.per_region)
+        self.split_lines = QCheckBox("Cre lines and wild type apart")
+        self.split_lines.setToolTip(
+            "Draw Cre-line experiments as filled and wild-type experiments as open circles.\n"
+            "By default they are drawn together. The analysis always uses both together.")
+        box.addWidget(self.split_lines)
         box.addStretch()
         self.update_figures_button = QPushButton("Redraw figures")
         self.update_figures_button.setObjectName("secondary")
-        self.update_figures_button.setIcon(theme.icon("redraw", theme.COLORS["accent"]))
+        theme.bind_icon(self.update_figures_button, "redraw", "accent")
         self.update_figures_button.setToolTip("Draw the figures again with these options "
                                               "(no data reloaded)")
         self.update_figures_button.clicked.connect(self._make_figures)
@@ -540,7 +576,7 @@ class MainWindow(QMainWindow):
         titles.addWidget(self.run_meta)
         top.addLayout(titles, 1)
         folder = QPushButton("Open folder")
-        folder.setIcon(theme.icon("folder"))
+        theme.bind_icon(folder, "folder")
         folder.setToolTip("Open the run folder")
         folder.clicked.connect(self._open_folder)
         top.addWidget(folder, 0, Qt.AlignBottom)
@@ -619,7 +655,10 @@ class MainWindow(QMainWindow):
         folder_button.clicked.connect(self._open_figure_folder)
         self.options_toggle = flat_button("Options", "Figure options", "sliders",
                                           checkable=True)
-        for b in (window_button, folder_button, self.options_toggle):
+        self.customize_toggle = flat_button("Customize", "Colours, fonts, axes and size of "
+                                                         "the figures", "palette",
+                                            checkable=True)
+        for b in (window_button, folder_button, self.options_toggle, self.customize_toggle):
             toolbar.addWidget(b)
         ml.addLayout(toolbar)
         view_row = QHBoxLayout()
@@ -627,9 +666,16 @@ class MainWindow(QMainWindow):
         view_row.addWidget(self.figure_view, 1)
         self.options_panel = self._figure_options()
         self.options_panel.setVisible(False)
-        self.options_toggle.toggled.connect(
-            lambda on: slide(self.options_panel, on, OPTIONS_WIDTH))
+        self.options_toggle.toggled.connect(lambda on: self._drawer(self.options_panel, on))
         view_row.addWidget(self.options_panel)
+        self.customize_panel = CustomizePanel()
+        self.customize_panel.setVisible(False)
+        self.customize_panel.changed.connect(self._style_edited)
+        self.customize_panel.apply_requested.connect(self._apply_style)
+        self.customize_panel.save_requested.connect(self._save_style)
+        self.customize_panel.load_requested.connect(self._load_style)
+        self.customize_toggle.toggled.connect(self._customize_toggled)
+        view_row.addWidget(self.customize_panel)
         ml.addLayout(view_row, 1)
         fl.addWidget(main, 1)
         self.tabs.addTab(figure_tab, "Figures")
@@ -644,7 +690,7 @@ class MainWindow(QMainWindow):
         self.table_choice.currentIndexChanged.connect(lambda _: self._show_table())
         table_row.addWidget(self.table_choice, 1)
         csv_button = QPushButton("Open CSV")
-        csv_button.setIcon(theme.icon("download"))
+        theme.bind_icon(csv_button, "download")
         csv_button.setToolTip("Open this table in the default program (e.g. Excel)")
         csv_button.clicked.connect(self._open_csv)
         table_row.addWidget(csv_button)
@@ -721,9 +767,9 @@ class MainWindow(QMainWindow):
         self.progress_bar.setValue(done)
         self.percent.setText(f"{100 * done / max(total, 1):.0f}%")
         if to_download == tasks.FIGURES:
-            self.progress_bar.setFormat("%v of %m figure sets")
-            self.status.setText(f"Drawing figures: set {min(done + 1, total)} of {total} "
-                                "(the window stays usable)")
+            self.progress_bar.setFormat("%v of %m figures")
+            self.status.setText(f"Drawing figures: {min(done + 1, total)} of {total}"
+                                if done < total else "Figures drawn")
             return
         self.progress_bar.setFormat("%v of %m experiments")
         if to_download and downloaded < to_download:
@@ -981,12 +1027,14 @@ class MainWindow(QMainWindow):
         self._make_figures()
 
     def _show_run(self, run_dir, figure_sets=None):
+        self._facts_cache = {}
         self.run_dir = Path(run_dir)
         self.tables = figures.load_run(self.run_dir)
         self.status.setText(f"Results in {self.run_dir}")
         self.setWindowTitle(f"{APP_NAME} - {self.run_dir.name}")
         self._update_stats()
-        self.summary_view.setHtml(report.summary_html(self.tables, self.run_dir, dark=True))
+        self.summary_view.setHtml(report.summary_html(self.tables, self.run_dir,
+                                                      dark=theme.is_dark()))
         self.summary_pages.setCurrentWidget(self.summary_view)
         self.table_choice.blockSignals(True)
         self.table_choice.clear()
@@ -996,6 +1044,15 @@ class MainWindow(QMainWindow):
         self.table_choice.blockSignals(False)
         self.table_choice.setCurrentIndex(0)
         self._show_table()
+        try:
+            style = cz.run_style(self.run_dir / "figures")
+        except (OSError, ValueError) as error:
+            self.log(f"Figure style of this run could not be read: {error}")
+            style = cz.default_style()
+        if figure_sets is not None or not cz.is_default(style):
+            self.figure_style, self.applied_style = style, cz.copy_style(style)
+            self.customize_panel.set_style(style)
+            self._update_dirty()
         self._set_figure_sets(figure_sets or {})
         self.tabs.setCurrentWidget(self.summary_view)
 
@@ -1054,7 +1111,9 @@ class MainWindow(QMainWindow):
                 "top": self.top_n.value(), "min_n": self.min_n.value(),
                 "layout": self.layout_choice.currentText(),
                 "network_top": self.network_top.value(),
-                "top_connections": self.top_connections.value()}
+                "top_connections": self.top_connections.value(),
+                "split_lines": self.split_lines.isChecked(),
+                "style": cz.copy_style(self.figure_style)}
 
     def _make_figures(self):
         if self.tables is None:
@@ -1062,11 +1121,18 @@ class MainWindow(QMainWindow):
             return
         if self._busy():
             return
-        self._start(tasks.Task(tasks.draw_figures, self.tables, self._options(),
+        if self._preview_task is not None:      # figures share the style state: one at a time
+            self._preview_again = False
+            self._preview_task.wait()
+        options = self._options()
+        self._drawn_style = options["style"]
+        self._start(tasks.Task(tasks.draw_figures, self.tables, options,
                                self.run_dir / "figures", self.per_region.isChecked()),
                     self._figures_ready)
 
     def _figures_ready(self, sets):
+        self.applied_style = cz.copy_style(self._drawn_style)
+        self._update_dirty()
         self._set_figure_sets(sets)
         self.status.setText(f"Done. Results and figures saved in {self.run_dir}")
         self.tabs.setCurrentIndex(1)
@@ -1107,10 +1173,160 @@ class MainWindow(QMainWindow):
         if not self.figure_files or index < 0:
             return
         label, path = self.figure_files[index]
+        self._show_figure_title(index)
+        self.figure_view.load(path)
+        self.customize_panel.set_figure(label.split()[0], label.split("  ", 1)[0])
+        self.customize_panel.set_warnings([])
+        self._schedule_preview()
+
+    # ---- appearance --------------------------------------------------------------------
+
+    def _set_theme(self, choice):
+        theme.switch(QApplication.instance(), choice)
+        for act in self.theme_actions.actions():
+            act.setChecked(act.data() == choice)
+
+    def _toggle_theme(self):
+        self._set_theme("light" if theme.is_dark() else "dark")
+
+    def _system_theme_changed(self, *_):
+        if theme.saved_choice() == "system":
+            theme.switch(QApplication.instance(), "system", save=False)
+
+    def _theme_changed(self):
+        self._logo.setPixmap(QIcon(str(theme.logo_path())).pixmap(QSize(42, 42)))
+        if self.tables is not None and self.run_dir is not None:
+            self.summary_view.setHtml(report.summary_html(self.tables, self.run_dir,
+                                                          dark=theme.is_dark()))
+        self.table_view.viewport().update()
+        self.customize_panel.refresh_theme()
+        if self.session is not None:
+            self._validate_regions()          # the Run card message carries colours
+
+    # ---- figure customization ---------------------------------------------------------
+
+    def _drawer(self, panel, on):
+        """Options and Customize share the space next to the figure: one at a time."""
+        other, toggle = ((self.customize_panel, self.customize_toggle)
+                         if panel is self.options_panel else
+                         (self.options_panel, self.options_toggle))
+        if on and toggle.isChecked():
+            toggle.blockSignals(True)
+            toggle.setChecked(False)
+            toggle.blockSignals(False)
+            other.setVisible(False)
+        width = OPTIONS_WIDTH if panel is self.options_panel else PANEL_WIDTH
+        slide(panel, on, width)
+
+    def _dirty(self):
+        return cz.clean(self.figure_style) != cz.clean(self.applied_style)
+
+    def _update_dirty(self):
+        self.customize_panel.set_dirty(self._dirty() and self.tables is not None)
+
+    def _style_edited(self):
+        self.figure_style = self.customize_panel.style()
+        self._update_dirty()
+        if self._dirty():
+            self._schedule_preview()
+        else:                                    # back to what is saved: show the file
+            index = self.figure_choice.currentIndex()
+            if self.figure_files and index >= 0:
+                self.figure_view.load(self.figure_files[index][1])
+                self._show_figure_title(index)
+            self.customize_panel.set_warnings([])
+            self._schedule_preview()
+
+    def _customize_toggled(self, on):
+        self._drawer(self.customize_panel, on)
+        if on:
+            self._schedule_preview()
+
+    def _schedule_preview(self):
+        """Read the shown figure's own values for the panel and, with unsaved changes, draw
+        a preview. Runs in the background; only when the panel is open."""
+        if (self.tables is None or not self.figure_files or self._busy()
+                or not self.customize_toggle.isChecked()):
+            return
+        index = max(self.figure_choice.currentIndex(), 0)
+        label = self.figure_files[index][0]
+        number = label.split()[0]
+        region = self.set_choice.currentText()
+        only = None if region in ("", figures.ALL_REGIONS) else region
+        options = self._options()
+        dirty = self._dirty()
+        key = json.dumps([region, number, {k: v for k, v in options.items() if k != "style"},
+                          cz.clean(options["style"])["global"]], sort_keys=True, default=str)
+        if not dirty and key in self._facts_cache:   # nothing to draw: values already known
+            self.customize_panel.set_facts(self._facts_cache[key])
+            return
+        if self._preview_task is not None and self._preview_task.isRunning():
+            self._preview_again = True
+            return
+        path = None
+        if dirty:
+            self._preview_count += 1
+            path = self._preview_dir / f"preview_{self._preview_count % 4}.png"
+        task = tasks.Task(tasks.inspect_figure, self.tables, options, only, number, path)
+        task.done.connect(lambda result, i=index, k=key: self._preview_ready(result, i, k))
+        task.failed.connect(lambda message: self.customize_panel.set_warnings(
+            [f"Preview not available: {message.strip().splitlines()[-1]}"]))
+        task.finished.connect(self._preview_finished)
+        self._preview_task = task
+        self.customize_panel.state.setText("Drawing the preview…" if dirty else
+                                           "Reading the figure…")
+        task.start()
+
+    def _preview_ready(self, result, index, key):
+        self._facts_cache[key] = result["facts"]
+        current = self.figure_choice.currentIndex() == index
+        if current:
+            self.customize_panel.set_facts(result["facts"])
+        if result["path"] is not None and current and self._dirty():
+            self.figure_view.load(result["path"])
+            self._show_figure_title(index, preview=True)
+            self.customize_panel.set_warnings(result["warnings"])
+        self._update_dirty()
+
+    def _preview_finished(self):
+        if self._preview_again:
+            self._preview_again = False
+            self._schedule_preview()
+
+    def _show_figure_title(self, index, preview=False):
+        label = self.figure_files[index][0]
         region = self.set_choice.currentText()
         self.figure_title.setText(label.split("  ", 1)[-1] + (
-            "" if region in ("", figures.ALL_REGIONS) else f"  ·  {region}"))
-        self.figure_view.load(path)
+            "" if region in ("", figures.ALL_REGIONS) else f"  ·  {region}") +
+            ("   ·   preview" if preview else ""))
+
+    def _apply_style(self):
+        self.figure_style = self.customize_panel.style()
+        self._make_figures()
+
+    def _save_style(self):
+        start = (self.run_dir / "figures" if self.run_dir else self.cfg.output_dir)
+        path, _ = QFileDialog.getSaveFileName(self, "Save figure style",
+                                              str(Path(start) / "my_figure_style.json"),
+                                              "Figure style (*.json)")
+        if path:
+            cz.save_style(self.customize_panel.style(), path)
+            self.log(f"Figure style saved in {path}")
+
+    def _load_style(self):
+        start = (self.run_dir if self.run_dir else self.cfg.output_dir)
+        path, _ = QFileDialog.getOpenFileName(self, "Load figure style", str(start),
+                                              "Figure style (*.json)")
+        if not path:
+            return
+        try:
+            style = cz.load_style(path)
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, "Load figure style", f"Cannot read {path}:\n{error}")
+            return
+        self.customize_panel.set_style(style)
+        self._style_edited()
+        self.log(f"Figure style loaded from {path} (press Apply to save the figures)")
 
     def _open_figure_window(self):
         index = self.figure_choice.currentIndex()
@@ -1157,4 +1373,7 @@ class MainWindow(QMainWindow):
                 return
             self.task.requestInterruption()
             self.task.wait(10000)
+        if self._preview_task is not None:
+            self._preview_task.wait(5000)
+        shutil.rmtree(self._preview_dir, ignore_errors=True)
         event.accept()

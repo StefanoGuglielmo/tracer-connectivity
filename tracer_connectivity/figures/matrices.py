@@ -1,8 +1,10 @@
 """Median strength matrix (Fig4) and connection summary (Fig10)."""
 
+import textwrap
+
 import numpy as np
 
-from .style import GRID, TEXT, TEXT2, median_label, not_available, plt
+from .style import (P, median_label, not_available, plt)
 
 def matrix_norm(values, scale):
     from matplotlib.colors import LogNorm, Normalize
@@ -13,9 +15,17 @@ def matrix_norm(values, scale):
     return Normalize(vmin=0, vmax=finite.max() if len(finite) else 1)
 
 
+def _dark(cmap, level):
+    """Whether a cell is dark enough for white text (Blues keeps its original rule)."""
+    if P.cmap == "Blues":
+        return level > 0.6
+    r, g, b, _ = cmap(float(np.clip(level, 0, 1)))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.5
+
+
 def draw_matrix(ax, values, blocked, norm, scale, rows, columns, blocked_text=""):
     """Cells coloured by value with the value written in them; blocked cells grey."""
-    cmap = plt.get_cmap("Blues").copy()
+    cmap = P.colormap().copy()
     cmap.set_bad("white")
     scaled = np.where(blocked, np.nan, values)
     shown = np.ma.masked_invalid(np.where(scaled > 0, scaled, np.nan) if scale == "log" else scaled)
@@ -27,13 +37,15 @@ def draw_matrix(ax, values, blocked, norm, scale, rows, columns, blocked_text=""
                                            edgecolor="white", lw=1.5, zorder=2))
                 if blocked_text:
                     ax.text(j, i, blocked_text, ha="center", va="center", fontsize=10,
-                            color=TEXT2, zorder=3)
+                            color=P.text2, zorder=3)
                 continue
             value = values[i, j]
             text = "no data" if not np.isfinite(value) else f"{value:.3g}"
-            colour = TEXT
+            colour = P.text
             if np.isfinite(value) and value > 0:
-                colour = "white" if norm(value) > 0.6 else TEXT
+                colour = "white" if _dark(cmap, norm(value)) else P.text
+            if np.isfinite(value) and not P.cell_values:
+                text = ""                # "no data" stays visible: missing is not zero
             ax.text(j, i, text, ha="center", va="center", fontsize=12, color=colour, zorder=3)
             ax.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1, 1, fill=False,
                                        edgecolor="white", lw=1.5, zorder=2))
@@ -65,7 +77,9 @@ def figure_matrix(tables, scale="log"):
     fig, ax = plt.subplots(figsize=(1.15 * len(targets) + 3.0, 0.9 * len(sources) + 1.5))
     image = draw_matrix(ax, med, is_self, norm, scale, sources, targets)
     bar = fig.colorbar(image, ax=ax, fraction=0.05, pad=0.03)
-    bar.set_label(median_label(meta) + (" (log)" if scale == "log" else ""))
+    label = median_label(meta) + (" (log)" if scale == "log" else "")
+    # a short matrix is not as tall as the label: wrap it (as in Fig12) so it is not cut
+    bar.set_label(textwrap.fill(label, 24) if len(sources) <= 3 else label)
     bar.outline.set_visible(False)
     return fig
 
@@ -79,7 +93,7 @@ def rank_colour(median_rank):
     """Colour class of the median rank of the target among all regions for the source."""
     if not np.isfinite(median_rank):
         return "white"
-    cmap = plt.get_cmap("Blues")
+    cmap = P.colormap()
     for (lo, hi, _), shade in zip(RANK_CLASSES, RANK_SHADES):
         if lo <= np.ceil(median_rank) <= hi:
             return cmap(shade)
@@ -88,7 +102,7 @@ def rank_colour(median_rank):
 
 def rank_legend_handles():
     from matplotlib.lines import Line2D
-    cmap = plt.get_cmap("Blues")
+    cmap = P.colormap()
     return [Line2D([], [], marker="o", ls="", markersize=10, markerfacecolor=cmap(shade),
                    markeredgecolor="#6f6f6f", label=label)
             for (_, _, label), shade in zip(RANK_CLASSES, RANK_SHADES)]
@@ -135,7 +149,7 @@ def figure_connection_summary(tables, scale="log"):
                 continue
             row = lookup.loc[(s, t)]
             if row["n_valid"] == 0 or not row["median"] > 0:
-                ax.text(j, i, "-", ha="center", va="center", color=TEXT2, fontsize=11)
+                ax.text(j, i, "-", ha="center", va="center", color=P.text2, fontsize=11)
                 continue
             ax.scatter([j], [i], s=size(row["median"]), color=rank_colour(row["median_rank"]),
                        edgecolor="#6f6f6f", linewidth=0.6, zorder=3)
@@ -147,7 +161,7 @@ def figure_connection_summary(tables, scale="log"):
     ax.set_ylim(len(sources) - 0.5, -0.5)
     ax.set_xlabel("Target region")
     ax.set_ylabel("Source region")
-    ax.grid(True, color=GRID, lw=0.6)
+    ax.grid(True, color=P.grid, lw=0.6)
     ax.set_axisbelow(True)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)

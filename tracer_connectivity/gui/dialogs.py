@@ -60,6 +60,11 @@ Combine regions with <i>Group…</i> (values are summed).</li>
 <li><b>Analysis</b>: set the injection QC threshold and press <i>Run analysis</i>.</li>
 <li><b>Results</b>: Summary, Figures, Tables and Log tabs. Everything is saved in the
 run folder; <i>Open run</i> (bottom of the left bar) reopens it later.</li>
+<li><b>Figures</b>: <i>Customize</i> changes colours, fonts, axes, legends and sizes,
+with a preview; <i>Apply to all figures</i> saves them. Values and scales are not
+changed; the panel warns when axis limits hide data points.</li>
+<li><b>Appearance</b>: <i>Settings > Appearance</i> chooses the light or dark theme, or
+follows Windows (Ctrl+Shift+L switches).</li>
 </ol>
 <h3>First run with new regions</h3>
 <p>The experiments of regions used for the first time are downloaded from the Allen
